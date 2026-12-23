@@ -20,7 +20,7 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test:unit": "node --test test/unit/*.test.ts",
-    "test:real": "node --test --test-concurrency=2 test/real/*.test.ts",
+    "test:real": "node --test --test-concurrency=3 'test/real/*.test.ts'",
     "test": "npm run typecheck && npm run test:unit && npm run test:real",
     "prepack": "npm run build"
   },
