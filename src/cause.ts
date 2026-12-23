@@ -1,0 +1,55 @@
+import { diffKey, general } from "./compare.ts";
+import { editName, type Hunk } from "./git.ts";
+import type { Difference } from "./types.ts";
+
+export interface Group { differences: Difference[]; edits: string[]; strength: "proven" | "unknown" }
+/** Replays the new version with these edits put back. */
+export type Attempt = (hunks: Hunk[]) => Promise<Difference[] | "failed" | "no time">;
+
+interface Cause { hunks: Hunk[]; gone: Set<string> }
+
+/**
+ * Puts edits back one at a time. Differences that disappear were caused by that edit.
+ * Edits that break the app when put back alone are tried together with the ones that break it the same way.
+ */
+export async function findCauses(diffs: Difference[], hunks: Hunk[], attempt: Attempt, parallel: (jobs: (() => Promise<void>)[]) => Promise<unknown>): Promise<Group[]> {
+  const all = new Map(diffs.map(d => [diffKey(d), d]));
+  const causes: Cause[] = [];
+  if (hunks.length === 1) causes.push({ hunks, gone: new Set(all.keys()) });
+  else if (hunks.length > 1) {
+    const linked: { hunks: Hunk[]; sign: string }[] = [];
+    const test = async (hs: Hunk[], fail: (sign: string) => void) => {
+      const after = await attempt(hs);
+      if (after === "no time") return;
+      if (after === "failed") return fail("does not run");
+      const keys = new Set(after.map(diffKey)), gone = new Set([...all.keys()].filter(k => !keys.has(k)));
+      // A request that answers like the old version again can reveal effects its old failure was hiding.
+      // Anywhere else, a new difference means putting these edits back broke something.
+      const restored = new Set([...gone].map(k => all.get(k)!).filter(d => d.at === "response.status" || d.at === "outcome").map(d => d.step));
+      const added = after.filter(d => !all.has(diffKey(d)) && !restored.has(d.step)).map(diffKey).sort();
+      if (added.length) return fail(added.join("\n"));
+      if (gone.size) causes.push({ hunks: hs, gone });
+    };
+    await parallel(hunks.map(h => () => test([h], sign => linked.push({ hunks: [h], sign }))));
+    const left: Hunk[] = [];
+    await parallel([...Map.groupBy(linked, l => l.sign).values()].map(same => async () => {
+      const hs = same.flatMap(s => s.hunks);
+      if (hs.length < 2) left.push(...hs); else await test(hs, () => left.push(...hs));
+    }));
+    if (left.length > 1 && left.length < hunks.length) await test(left, () => {});
+  }
+  // Causes that explain the same difference belong together.
+  const merged: Cause[] = [];
+  for (const c of causes) {
+    const touching = merged.filter(m => [...m.gone].some(k => c.gone.has(k)));
+    const one: Cause = { hunks: [...new Set([...touching.flatMap(t => t.hunks), ...c.hunks])], gone: new Set([...touching.flatMap(t => [...t.gone]), ...c.gone]) };
+    merged.splice(0, merged.length, ...merged.filter(m => !touching.includes(m)), one);
+  }
+  const order = (h: Hunk) => hunks.indexOf(h);
+  const groups: Group[] = merged.map(m => ({ differences: diffs.filter(d => m.gone.has(diffKey(d))), edits: m.hunks.toSorted((a, b) => order(a) - order(b)).map(editName), strength: "proven" }));
+  // Anything unexplained stays separate: same effect on the same requests, cause unknown.
+  const rest = diffs.filter(d => !merged.some(m => m.gone.has(diffKey(d))));
+  const effects = [...Map.groupBy(rest, d => `${general(d.at)} ${d.kind}`).values()];
+  for (const ds of Map.groupBy(effects, e => [...new Set(e.map(d => d.step))].join("|")).values()) groups.push({ differences: ds.flat(), edits: [], strength: "unknown" });
+  return groups;
+}
