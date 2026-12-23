@@ -13,7 +13,7 @@ import { replay } from "./replay.ts";
 import { type Database, Sandbox } from "./sandbox.ts";
 import { CouldNotCheck, type Change, type Difference, type Gap, type Recording, type Result, type Step } from "./types.ts";
 
-export interface Options { cwd: string; base?: string; head?: string; task?: string; progress?: (text: string) => void; signal?: AbortSignal }
+export interface Options { cwd: string; base?: string; head?: string; task?: string; progress?: (text: string) => void; signal?: AbortSignal; /** Names the containers of this run. */ id?: string }
 // Each run is a database copy, a gate and an app. Leave room for the rest of the machine.
 const PARALLEL = Math.max(2, Math.min(6, Math.floor(availableParallelism() / 2)));
 const isDoc = (f: string) => /\.(md|mdx|txt|rst|png|jpe?g|gif|svg)$/i.test(f) || /(^|\/)(LICENSE|\.gitignore|\.github\/.*|\.gitlab-ci\.yml)$/.test(f);
@@ -41,7 +41,7 @@ export async function check(o: Options): Promise<Result> {
   const steps = mergeRequests(mine, theirs);
   if (!steps.length) throw new CouldNotCheck(`No requests to replay. Add some to ${config.requests}.`);
 
-  const tmp = await mkdtemp(join(tmpdir(), "sidecommit-")), box = new Sandbox(config);
+  const tmp = await mkdtemp(join(tmpdir(), "sidecommit-")), box = new Sandbox(config, o.id);
   const stop = () => { void box.close(); };
   o.signal?.addEventListener("abort", stop);
   try {
@@ -133,6 +133,7 @@ export async function check(o: Options): Promise<Result> {
     for (const ds of Map.groupBy([...extra, ...diffs.filter(d => d.kind === "inconsistent")], d => (d.kind === "inconsistent" ? "inconsistent" : d.step)).values()) groups.push({ differences: ds, edits: [], strength: "unknown" });
 
     await Promise.all(cleanup);
+    if (!box.hostIsolated) gap(5, "services on this computer: the app could have reached them, Docker is older than version 28");
     collectGaps(gap, { steps, noise, olds, news: [n1, n2], hunks, files, oldCover, newCover, failed: skip.size });
     const spec = config.openapi ? ((await repo.read(base, config.openapi)) ?? (await repo.read(head, config.openapi))) : null;
     if (spec) for (const route of openapiRoutes(spec)) { const [m, path] = route.split(" ") as [string, string]; if (!steps.some(s => s.method === m && sameRoute(path, s.path))) gap(3, `${route}: no request reached it`); }
@@ -149,6 +150,9 @@ export async function check(o: Options): Promise<Result> {
         cause: { edits: g.edits, strength: g.strength }, label: "unclear", judgedBy: "none",
       }));
     return { version: 1, base: { ref: baseRef, sha: base }, head: { ref: headRef, sha: head }, task: o.task ?? null, requests, changes, gaps, seconds: (Date.now() - started) / 1000 };
+  } catch (e) {
+    if (o.signal?.aborted) throw new CouldNotCheck("Stopped before finishing.");
+    throw e;
   } finally {
     o.signal?.removeEventListener("abort", stop);
     await box.close();

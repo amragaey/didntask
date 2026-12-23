@@ -1,0 +1,53 @@
+import assert from "node:assert/strict";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { check } from "../../src/check.ts";
+import { must } from "../../src/proc.ts";
+import type { Result } from "../../src/types.ts";
+import { count, texts } from "./helpers.ts";
+
+type Files = Record<string, string>;
+async function versions(old: Files, now: Files): Promise<Result> {
+  const dir = await mkdtemp(join(tmpdir(), "sidecommit-test-"));
+  const git = (...a: string[]) => must("git", "git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...a], { cwd: dir });
+  const write = async (f: Files) => { for (const [n, t] of Object.entries(f)) await writeFile(join(dir, n), t); await git("add", "-A"); await git("commit", "-qm", "x"); };
+  try { await git("init", "-q", "-b", "main"); await write(old); await git("checkout", "-qb", "change"); await write(now); return await check({ cwd: dir }); } finally { await rm(dir, { recursive: true, force: true }); }
+}
+
+test("a Python app without a database: the change is found, and coverage is stated as missing", async () => {
+  const py = (limit: number) => `import json
+from http.server import BaseHTTPRequestHandler, HTTPServer
+class H(BaseHTTPRequestHandler):
+    def do_GET(self):
+        n = int(self.path.split("/")[-1]) if self.path[1:] else 0
+        body = json.dumps({"n": n, "size": "large" if n > ${limit} else "small"}).encode()
+        self.send_response(200); self.send_header("content-type", "application/json"); self.end_headers(); self.wfile.write(body)
+    def log_message(self, *a): pass
+HTTPServer(("", 8000), H).serve_forever()
+`;
+  const r = await versions({
+    Dockerfile: 'FROM python:3.13-alpine\nCOPY app.py /app.py\nCMD ["python", "/app.py"]\n', "app.py": py(10),
+    "sidecommit.yml": "app: { port: 8000 }\n", "sidecommit.requests.yml": "scenarios: { sizes: [GET /5, GET /15, GET /25] }\n",
+  }, { "app.py": py(20) });
+  assert.deepEqual(texts(r), [["size: large -> small"]]);
+  assert.deepEqual(r.changes[0]!.requests, ["sizes/2"]);
+  assert.equal(count(r, "identical"), 2);
+  assert.ok(r.gaps.some(g => g.text.includes("app.py: branch coverage only works for Node apps")));
+});
+test("an app that reaches for the internet is blocked, and the card says so", async () => {
+  const js = (word: string) => `const http = require("node:http");
+http.createServer(async (q, r) => {
+  let out; try { await fetch(q.url === "/ip" ? "http://1.1.1.1/" : "http://api.example.com/", { signal: AbortSignal.timeout(1500) }); out = "reached"; } catch { out = "blocked"; }
+  r.setHeader("content-type", "application/json"); r.end(JSON.stringify({ out, word: "${word}" }));
+}).listen(3000);
+`;
+  const r = await versions({
+    Dockerfile: 'FROM node:24-alpine\nCOPY app.js /app.js\nCMD ["node", "/app.js"]\n', "app.js": js("a"),
+    "sidecommit.yml": "app: { port: 3000 }\n", "sidecommit.requests.yml": "scenarios: { out: [GET /name, GET /ip] }\n",
+  }, { "app.js": js("b") });
+  assert.deepEqual(texts(r), [["word: a -> b"]]);
+  assert.ok(r.gaps.some(g => g.text.startsWith("api.example.com")));
+  assert.ok(!JSON.stringify(r).includes("reached\""));
+});

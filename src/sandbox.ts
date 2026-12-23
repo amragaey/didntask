@@ -26,16 +26,26 @@ export class Sandbox {
   private admin: pg.Client | null = null;
   private pgPort = 0;
   private count = 0;
-  private images = new Set<string>();
-  private networks = new Set<string>();
+  private busy = new Set<Promise<unknown>>();
+  private stopped = false;
+  /** False on Docker before 28, where a sealed network can still reach services on this computer. */
+  hostIsolated = true;
   private queue: Promise<unknown> = Promise.resolve();
 
-  constructor(config: Config) { this.config = config; }
+  constructor(config: Config, id?: string) { this.config = config; if (id) this.id = id; }
   private name(part: string) { return `sidecommit-${this.id}-${part}`; }
   private get label() { return ["--label", `sidecommit=${this.id}`]; }
 
+  /** Creates something in Docker, remembered so that cleaning up can wait for it. */
+  private async make(what: string, ...args: string[]): Promise<string> {
+    if (this.stopped) throw new CouldNotCheck("Stopped before finishing.");
+    const job = docker(what, ...args);
+    this.busy.add(job);
+    try { return await job; } finally { this.busy.delete(job); }
+  }
+
   async open(): Promise<void> {
-    await docker("Docker is not running. Start Docker and try again.", "version", "--format", "{{.Server.Version}}");
+    this.hostIsolated = parseInt(await docker("Docker is not running. Start Docker and try again.", "version", "--format", "{{.Server.Version}}"), 10) >= 28;
     const jobs = [this.pull(GATE_IMAGE)];
     if (this.config.database) jobs.push(this.pull(this.config.database.image));
     await Promise.all(jobs);
@@ -46,10 +56,11 @@ export class Sandbox {
   }
   private async openDatabase(image: string) {
     const password = secret(), name = this.name("db");
-    await docker("Could not start Postgres.", "run", "-d", "--name", name, ...this.label, "-p", "127.0.0.1::5432", "-e", `POSTGRES_PASSWORD=${password}`, "-e", "TZ=UTC", image,
+    await this.make("Could not start Postgres.", "run", "-d", "--name", name, ...this.label, "-p", "127.0.0.1::5432", "-e", `POSTGRES_PASSWORD=${password}`, "-e", "TZ=UTC", image,
       "-c", "wal_level=logical", "-c", "max_replication_slots=60", "-c", "max_wal_senders=60", "-c", "max_connections=400", "-c", "fsync=off", "-c", "full_page_writes=off", "-c", "timezone=UTC");
     this.pgPort = await this.port(name, 5432);
     for (let i = 0; i < 600; i++) {
+      if (this.stopped) throw new CouldNotCheck("Stopped before finishing.");
       const c = new pg.Client({ host: "127.0.0.1", port: this.pgPort, user: "postgres", password, database: "postgres" });
       c.on("error", () => {});
       try { await c.connect(); await c.query("select 1"); this.admin = c; this.password = password; return; } catch { await c.end().catch(() => {}); await sleep(50); }
@@ -64,8 +75,7 @@ export class Sandbox {
 
   async build(dir: string, tag: string): Promise<string> {
     const image = this.name(tag), { dockerfile, context } = this.config.app;
-    await docker(`The ${tag} version did not build.`, "build", "-q", ...this.label, "-t", image, "-f", join(dir, dockerfile), join(dir, context));
-    this.images.add(image);
+    await this.make(`The ${tag} version did not build.`, "build", "-q", ...this.label, "-t", image, "-f", join(dir, dockerfile), join(dir, context));
     return image;
   }
 
@@ -82,10 +92,12 @@ export class Sandbox {
     const n = `sc_${++this.count}`, db = { name: n, user: n, password: secret() };
     await this.oneAtATime(async () => {
       await this.admin!.query(`CREATE ROLE ${q(n)} LOGIN PASSWORD '${db.password}'`);
+      // A finished template belongs to no run. Otherwise handing over its tables below would hand over the template too.
+      if (from) await this.admin!.query(`ALTER DATABASE ${q(from.name)} OWNER TO postgres`);
       await this.admin!.query(`CREATE DATABASE ${q(n)} OWNER ${q(n)}${from ? ` TEMPLATE ${q(from.name)}` : ""}`);
       await this.admin!.query(`REVOKE ALL ON DATABASE ${q(n)} FROM PUBLIC`);
+      if (from) await this.inside(n, c => c.query(`REASSIGN OWNED BY ${q(from.user)} TO ${q(n)}`));
     });
-    if (from) await this.inside(n, c => c.query(`REASSIGN OWNED BY ${q(from.user)} TO ${q(n)}`));
     return db;
   }
   async inside<T>(database: string, job: (c: pg.Client) => Promise<T>, as?: Database): Promise<T> {
@@ -102,7 +114,7 @@ export class Sandbox {
   /** Runs the project's own migration command, with the database as its only connection. */
   async migrate(db: Database, image: string, command: string): Promise<void> {
     const net = await this.network();
-    await docker("The migration failed.", "run", "--rm", ...this.label, "--network", net, "--security-opt", "no-new-privileges", ...this.appEnv(db), "--entrypoint", "sh", image, "-c", command);
+    await this.make("The migration failed.", "run", "--rm", ...this.label, "--network", net, "--security-opt", "no-new-privileges", ...this.appEnv(db), "--entrypoint", "sh", image, "-c", command);
   }
   async schema(db: Database): Promise<Json> {
     return this.inside(db.name, async c => {
@@ -119,8 +131,7 @@ export class Sandbox {
 
   private async network(): Promise<string> {
     const net = this.name(`net${++this.count}`);
-    await docker("Could not create a sealed network.", "network", "create", "--internal", ...this.label, net);
-    this.networks.add(net);
+    await this.make("Could not create a sealed network.", "network", "create", "--internal", ...(this.hostIsolated ? ["-o", "com.docker.network.bridge.gateway_mode_ipv4=isolated"] : []), ...this.label, net);
     if (this.config.database) await docker("Could not connect the database.", "network", "connect", "--alias", "database", net, this.name("db"));
     return net;
   }
@@ -135,7 +146,7 @@ export class Sandbox {
 
   async startApp(image: string, db: Database | null): Promise<App> {
     const net = await this.network(), n = ++this.count, gate = this.name(`gate${n}`), app = this.name(`app${n}`), token = secret();
-    await docker("Could not start the sealed gate.", "run", "-d", "--name", gate, ...this.label, "-p", `127.0.0.1::${GATE_CONTROL}`, "-e", `TOKEN=${token}`, "-e", `APP_PORT=${this.config.app.port}`, "-e", `SERVICES=${JSON.stringify(this.config.services)}`, GATE_IMAGE, "node", "--input-type=module", "-e", GATE_SCRIPT);
+    await this.make("Could not start the sealed gate.", "run", "-d", "--name", gate, ...this.label, "-p", `127.0.0.1::${GATE_CONTROL}`, "-e", `TOKEN=${token}`, "-e", `APP_PORT=${this.config.app.port}`, "-e", `SERVICES=${JSON.stringify(this.config.services)}`, GATE_IMAGE, "node", "--input-type=module", "-e", GATE_SCRIPT);
     await docker("Could not connect the sealed gate.", "network", "connect", "--alias", "outside", net, gate);
     const [port, ip] = await Promise.all([this.port(gate, GATE_CONTROL), docker("Could not reach the sealed gate.", "inspect", "-f", `{{(index .NetworkSettings.Networks "${net}").IPAddress}}`, gate)]);
     let slot: string | null = null, reader: pg.Client | null = null;
@@ -146,16 +157,22 @@ export class Sandbox {
       for (const { t } of tables) await reader.query(`ALTER TABLE ${t} REPLICA IDENTITY FULL`);
       await reader.query("SELECT pg_create_logical_replication_slot($1,'test_decoding')", [slot]);
     }
-    await docker("The app container did not start.", "run", "-d", "--name", app, ...this.label, "--network", net, "--network-alias", "app", "--dns", ip, "--security-opt", "no-new-privileges", "--pids-limit", "512", "--memory", "2g", ...this.appEnv(db), image, ...(this.config.app.command ? ["sh", "-c", this.config.app.command] : []));
+    await this.make("The app container did not start.", "run", "-d", "--name", app, ...this.label, "--network", net, "--network-alias", "app", "--dns", ip, "--security-opt", "no-new-privileges", "--pids-limit", "512", "--memory", "2g", ...this.appEnv(db), image, ...(this.config.app.command ? ["sh", "-c", this.config.app.command] : []));
     return new App(this, { app, gate, net, url: `http://127.0.0.1:${port}`, token, reader, slot });
   }
 
-  async close(): Promise<void> {
+  private closing: Promise<void> | null = null;
+  /** Safe to call twice: both callers wait for the same clean-up. */
+  close(): Promise<void> { return (this.closing ??= this.cleanUp()); }
+  private async cleanUp(): Promise<void> {
+    this.stopped = true;
+    await Promise.allSettled(this.busy);
     await this.admin?.end().catch(() => {});
-    const ids = (await run("docker", ["ps", "-aq", "--filter", `label=sidecommit=${this.id}`])).out.split("\n").filter(Boolean);
-    if (ids.length) await run("docker", ["rm", "-f", "-v", ...ids]);
-    if (this.networks.size) await run("docker", ["network", "rm", ...this.networks]);
-    if (this.images.size) await run("docker", ["rmi", "-f", ...this.images]);
+    const mine = async (...list: string[]) => [...new Set((await run("docker", [...list, "--filter", `label=sidecommit=${this.id}`])).out.split("\n").filter(Boolean))];
+    const containers = await mine("ps", "-aq");
+    if (containers.length) await run("docker", ["rm", "-f", "-v", ...containers]);
+    const [networks, images] = await Promise.all([mine("network", "ls", "-q"), mine("images", "-q")]);
+    await Promise.all([networks.length ? run("docker", ["network", "rm", ...networks]) : null, images.length ? run("docker", ["rmi", "-f", ...images]) : null]);
   }
 }
 
