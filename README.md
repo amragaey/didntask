@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/status-design%20stage-e8431f?style=flat-square" alt="Status: design stage">
+  <img src="https://img.shields.io/badge/status-early%20version-e8431f?style=flat-square" alt="Status: early version">
   <img src="https://img.shields.io/badge/for-HTTP%20JSON%20APIs-17140f?style=flat-square" alt="For HTTP JSON APIs">
   <img src="https://img.shields.io/badge/model-optional-17140f?style=flat-square" alt="Model optional">
   <img src="https://img.shields.io/badge/license-MIT-17140f?style=flat-square" alt="MIT license">
@@ -32,7 +32,7 @@
 </p>
 
 > [!IMPORTANT]
-> **You can't install this yet.** The research and design are written; building the tool comes next. The numbers below come from experiments you can rerun, not from a finished product.
+> **Early version.** Comparing, finding causes and the card work today. Matching changes to your request doesn't yet, so every change is yours to judge. How often it catches a hidden change has not been measured yet.
 
 ---
 
@@ -43,10 +43,41 @@ Sidecommit runs the old and new versions of your API with the same requests, com
 ## Before / after
 
 <p align="center">
-  <img src="assets/before-after.png" width="880" alt="The diff looks fine. The refund does not. Two of 15 changed lines replace one approval limit with a table that lists euros and pounds but not dollars. The planned card shows 3 requests changed that were not asked for: status went from pending approval to approved, and the payout is now sent at once.">
+  <img src="assets/before-after.png" width="880" alt="The diff looks fine. The refund does not. Two of 15 changed lines replace one approval limit with a table that lists euros and pounds but not dollars. The card shows 3 requests changed that were not asked for: status went from pending approval to approved, and the payout is now sent at once.">
 </p>
 
 The new limit table has euros and pounds. It has no dollars. So every dollar refund over $500 is approved and paid at once. In our experiment, 16 ordinary requests never noticed.
+
+Here is the card for that change, as printed by `sidecommit demo`:
+
+```text
+Task: "Add a currency field to refunds"
+      from the command line, not verified
+
+! 2 changes for you to judge
+
+  C1  3 requests                status: pending_approval -> approved
+                                also: new call to PAYMENTS_URL: POST
+                                also: no longer calls to PAYMENTS_URL: POST
+                                +13 more effects: sidecommit show C1
+                                cause: src/server.ts:8, src/server.ts:23  [proven]
+
+  C2  7 requests                currency added (USD)
+                                also: refunds[*].currency added (USD)
+                                cause: src/server.ts:10, src/server.ts:29, src/server.ts:58, src/server.ts:60  [proven]
+
+  6 of 14 identical             for the requests that ran
+  5 areas not checked           src/server.ts:23: 'pending_approval' never ran
+                                src/server.ts:37: 2 changed lines never ran
+                                src/server.ts:60: 404, { error: 'refund_not_found' }] never ran
+                                routes no request reached: unknown without an OpenAPI file
+                                +1 more: sidecommit show
+
+  Covers only the 14 requests that ran. 7f16ccd -> 11df00e, 20s.
+  Evidence: sidecommit show C1
+```
+
+`sidecommit show C1` prints the old and new value of every difference.
 
 ## Numbers
 
@@ -91,34 +122,82 @@ cat out/report.json
   <img src="assets/how.png" width="880" alt="1 Replay the same requests on the old and new version. 2 Compare responses, database writes and outgoing calls. 3 Remove noise by comparing old against old. 4 Find the cause by undoing each edit alone. 5 Match the request, where a model may judge and the card says so. 6 Admit the gaps by listing what never ran.">
 </p>
 
+Step 5 is not built yet.
+
 Three rules it doesn't bend:
 
-- **Your words are the only request.** Your agent's PR description is shown, but never believed.
-- **The agent can explain, not dismiss.** Only a person can accept a finding.
+- **Running code decides.** Nothing written in the code, a comment or a commit message can remove a finding.
+- **A change can't loosen its own check.** Settings come from the old version. Deleting a request doesn't stop it from running.
 - **It never says "safe".** Identical means identical for the requests that ran.
 
 The whole design, including how an agent might try to cheat it: [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Install
 
-Not yet. The cat is not ready to be perceived.
+You need git, Node 22.18 or later, and Docker. It is not on npm yet, so run it from a copy of this repository:
+
+```bash
+npm ci && npm run build
+node dist/cli.js demo
+```
+
+The demo downloads Postgres and Node images the first time. After that it takes about 20 seconds on a 16-core Mac.
+
+**On your own API** (add `alias sidecommit="node /path/to/this/repo/dist/cli.js"` first):
+
+```bash
+cd your-api
+sidecommit init                                   # writes two starter files
+# edit them, then commit them to your main branch
+git checkout your-agents-branch
+sidecommit check --task "Add a currency to refunds"
+```
+
+`sidecommit.yml` says how to start the app:
+
+```yaml
+app:
+  dockerfile: Dockerfile
+  port: 3000
+  health: /health
+database:                       # leave out if there is none
+  env: DATABASE_URL
+  schema: schema.sql            # or migrate: npm run migrate
+  seed: seed.sql                # invented data only
+services:                       # outside services get a stand-in
+  PAYMENTS_URL:
+    POST /payouts: { status: 200, body: { ok: true } }
+```
+
+`sidecommit.requests.yml` lists what to replay:
+
+```yaml
+scenarios:
+  small refund:
+    - { request: POST /refunds, body: { orderId: 1, amountCents: 2500 }, expect: 201, save: { refund: id } }
+    - GET /refunds/{refund}
+```
+
+Exit codes: `0` nothing to decide, `1` changes to judge, `2` something could not be checked.
+
+**What it touches.** The app runs in a container with no internet access, a throwaway database and none of your environment variables. Building the image does use the internet, as any `docker build` does. Results go to `.sidecommit/`, which git ignores; text that isn't in your code is replaced by a stand-in first.
 
 | Milestone | Status |
 |---|---|
-| Research and design | Done, final approval pending |
-| Compare two git versions | Next |
-| The card | Planned |
+| Research and design | Done |
+| Compare two git versions | Works |
+| The card, with causes and gaps | Works |
 | Match changes to the request, log the agent's guesses | Planned |
-| MCP server and pull request comments | Planned |
+| MCP server, pull request and merge request comments | Planned |
 | Record traffic, generate edge cases | Planned |
 | Test on 40+ code changes and publish the results, good or bad | Planned |
 
 ## What it won't do
 
 - **Catch what no request triggers.** It tells you what never ran. It can't tell you what would have happened.
-- **Review style, speed or your UI.** HTTP JSON APIs only, starting with TypeScript and PostgreSQL.
-- **Replace you.** It will mark plenty of changes "unclear". That is on purpose.
-- **Stop an agent that holds your personal GitHub token.** To GitHub, that agent is you.
+- **Review style, speed or your UI.** HTTP JSON APIs only. PostgreSQL is the only database it watches. Listing code that never ran works for Node apps only.
+- **Compare several requests at once.** They run one after another, so race conditions stay invisible.
+- **Replace you.** It shows what changed. You decide whether that is what you wanted.
 
 ## FAQ
 
@@ -126,10 +205,10 @@ Not yet. The cat is not ready to be perceived.
 The cat has seen them. The same agent wrote them.
 
 **Does it need an AI model?**
-No. Running code decides whether something changed. A model is optional and only judges whether a change matches your request. Without one, changes are marked "unclear".
+No. Running code decides whether something changed. Today there is no model in it at all. Later one may help judge whether a change matches your request, and the card will say so.
 
-**What will the model cost?**
-About $0.06 for a run with 10 changes on Claude Sonnet 5.6. That is an estimate, not a measurement.
+**What does it cost?**
+Nothing. It runs on your machine and calls no paid service.
 
 **Doesn't something like this exist?**
 Partly. BehaviorDiff, Tusk Drift and others compare behavior and sort it by intent. We tested or read them and wrote down [what they do well](docs/RESEARCH.md#1-existing-tools). We found none that judges only against your own words *and* shows the gaps on the same card.

@@ -1,6 +1,15 @@
 # Contributing
 
-Thanks for helping. There is no tool code yet, so here is what is useful now.
+Thanks for helping.
+
+## Run the tests
+
+```bash
+npm ci
+npm run typecheck
+npm run test:unit     # under a second
+npm run test:real     # about a minute, needs Docker
+```
 
 ## Send a story
 
@@ -16,7 +25,7 @@ Use invented names and data. Never paste customer data, secrets or private code.
 
 Read [docs/DESIGN.md](../docs/DESIGN.md) and look for a way to make Sidecommit call an unrequested change "as you asked", or hide one completely. That is the worst thing it could do, so those reports come first.
 
-## Rules for code, once there is some
+## Rules for code
 
 - **Any claim needs a number you can rerun.** Include the command, the sample size and the limits.
 - **Test against a real running app**, not only mocks.
