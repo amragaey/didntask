@@ -1,3 +1,6 @@
 node_modules/
 out/
+dist/
+.sidecommit/
 .DS_Store
+*.tgz

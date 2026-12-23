@@ -1,0 +1,45 @@
+{
+  "name": "sidecommit",
+  "version": "0.1.0",
+  "description": "Runs the old and new version of your API side by side and shows what changed that you never asked for.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "sidecommit": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "examples",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test:unit": "node --test test/unit/*.test.ts",
+    "test:real": "node --test --test-concurrency=2 test/real/*.test.ts",
+    "test": "npm run typecheck && npm run test:unit && npm run test:real",
+    "prepack": "npm run build"
+  },
+  "keywords": [
+    "code-review",
+    "ai-agents",
+    "regression-testing",
+    "api-testing",
+    "differential-testing",
+    "behavior-diff",
+    "developer-tools"
+  ],
+  "dependencies": {
+    "pg": "^8.23.1",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "typescript": "^7.1.2"
+  }
+}
