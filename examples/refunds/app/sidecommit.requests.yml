@@ -1,0 +1,19 @@
+scenarios:
+  small refund:
+    - { request: POST /refunds, body: { orderId: 1, amountCents: 2500, reason: damaged }, expect: 201, save: { refund: id } }
+    - GET /refunds/{refund}
+    - { request: "POST /refunds/{refund}/approve", expect: 409 }
+    - GET /refunds
+  rejected refunds:
+    - { request: POST /refunds, body: { orderId: 1, amountCents: 0 }, expect: 422 }
+    - { request: POST /refunds, body: { orderId: 99, amountCents: 100 }, expect: 404 }
+    - { request: POST /refunds, body: { orderId: 4, amountCents: 4501 }, expect: 422 }
+    - { request: POST /refunds, body: { amountCents: 100 }, expect: 400 }
+  large refund:
+    - { request: POST /refunds, body: { orderId: 5, amountCents: 50000 }, expect: 201 }
+    - { request: POST /refunds, body: { orderId: 3, amountCents: 50001 }, expect: 201, save: { refund: id } }
+    - GET /refunds/{refund}
+    - { request: "POST /refunds/{refund}/approve", expect: 200 }
+  overview:
+    - GET /summary
+    - GET /refunds

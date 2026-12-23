@@ -1,0 +1,11 @@
+app:
+  port: 3000
+  health: /health
+database:
+  env: DATABASE_URL
+  schema: schema.sql
+  seed: seed.sql
+services:
+  PAYMENTS_URL:
+    POST /payouts: { status: 200, body: { ok: true } }
+requests: sidecommit.requests.yml
