@@ -1,0 +1,34 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { exitCode } from "../../src/card.ts";
+import { app, compare, swap, texts } from "./helpers.ts";
+
+test("the hidden approval change is found, separate from the requested field, with its cause", async () => {
+  const r = await compare("hidden-approval");
+  assert.equal(r.changes.length, 2);
+  const [hidden, asked] = r.changes;
+  assert.ok(texts(r)[0]!.includes("status: pending_approval -> approved"));
+  assert.ok(texts(r)[0]!.includes("new call to PAYMENTS_URL: POST"));
+  assert.deepEqual(hidden!.cause, { edits: ["src/server.ts:8", "src/server.ts:23"], strength: "proven" });
+  assert.ok(texts(r)[1]!.every(t => t.includes("currency added")));
+  assert.equal(asked!.cause.strength, "proven");
+  assert.ok(r.gaps.some(g => g.text.startsWith("src/server.ts:23") && g.text.includes("never ran")));
+  assert.equal(exitCode(r), 1);
+});
+test("an expiry cut from 30 to 3 days is found although the value differs on every run", async () => {
+  const r = await compare("hidden-expiry");
+  const c = r.changes.find(x => x.differences.some(d => d.at.includes("expiresAt")));
+  assert.ok(c);
+  assert.ok(c.differences.every(d => !d.at.includes("currency")));
+  assert.equal(c.cause.strength, "proven");
+});
+test("a database column and a write that no response shows are found", async () => {
+  const r = await compare("refactor", async dir => {
+    await swap(dir, "schema.sql", "expires_at timestamptz NOT NULL)", "expires_at timestamptz NOT NULL, note text)");
+    await swap(dir, app, "'refund_' + status", "'refund:' + status");
+  });
+  const all = texts(r).flat().join("\n");
+  assert.match(all, /database column refunds\.note: added/);
+  assert.match(all, /saved audit_log\.action/);
+  assert.ok(!r.changes.some(c => c.differences.some(d => d.at.startsWith("response"))));
+});
