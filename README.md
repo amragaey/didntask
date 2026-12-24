@@ -137,6 +137,7 @@ The whole design, including how an agent might try to cheat it: [docs/DESIGN.md]
 You need git, Node 22.18 or later, and Docker. It is not on npm yet, so run it from a copy of this repository:
 
 ```bash
+git clone https://github.com/amragaey/sidecommit && cd sidecommit
 npm ci && npm run build
 node dist/cli.js demo
 ```
@@ -188,7 +189,7 @@ Exit codes: `0` nothing to decide, `1` changes to judge, `2` something could not
 | Compare two git versions | Works |
 | The card, with causes and gaps | Works |
 | Match changes to the request, log the agent's guesses | Planned |
-| MCP server, pull request and merge request comments | Planned |
+| MCP server and pull request comments | Planned |
 | Record traffic, generate edge cases | Planned |
 | Test on 40+ code changes and publish the results, good or bad | Planned |
 
