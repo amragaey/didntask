@@ -23,3 +23,15 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm run test:real
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - run: npm ci && npm pack
+      - run: npm install -g ./didntask-*.tgz
+      - run: didntask demo | tee card.txt
+        working-directory: /tmp
+      - run: grep "doesn't mention" /tmp/card.txt && grep "src/server.ts:8, src/server.ts:23  \[proven\]" /tmp/card.txt

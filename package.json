@@ -41,5 +41,11 @@
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
     "typescript": "^7.1.2"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/amragaey/didntask.git"
+  },
+  "homepage": "https://github.com/amragaey/didntask#readme",
+  "bugs": "https://github.com/amragaey/didntask/issues"
 }

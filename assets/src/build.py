@@ -37,19 +37,20 @@ P["hero"] = (500, f'''<div class="c"><div style="width:470px"><h1>You asked for<
 <p style="margin-top:28px;font-size:16px">The request: add a currency to refunds.<br>The code: also stopped asking<br>for approval on refunds over $500.</p>
 <p class="m s" style="margin-top:26px">didntask runs the old and new API side by side<br>and shows what changed that you never asked for.</p></div>
 <div style="position:absolute;right:14px;bottom:-4px;width:425px">{cat(INK, "#fffaf0")}</div></div>''')
-P["before-after"] = (640, '''<div class="c"><h2>The diff looks fine.<br>The refund <span class="hot">does not.</span></h2>
+P["before-after"] = (665, '''<div class="c"><h2>The diff looks fine.<br>The refund <span class="hot">does not.</span></h2>
 <p class="m s" style="margin:26px 0 8px">WHAT YOU REVIEW: 15 changed lines, these two among them</p>
 <pre class="s" style="line-height:1.75">+ const APPROVAL_LIMITS = { EUR: 50000, GBP: 45000 };
 + const status = amountCents &gt; APPROVAL_LIMITS[currency] ? 'pending_approval' : 'approved';</pre>
 <p class="m s" style="margin:28px 0 10px">WHAT DIDNTASK SHOWS (real output, shortened)</p>
 <div class="d s" style="padding:24px 26px"><pre style="line-height:1.7"><span class="m">Task: "Add a currency field to refunds"</span>
 
-<b class="hot">! 2 changes for you to judge</b>
+<b class="hot">! 1 change your request doesn't mention</b>
 
   C1  3 requests      <b class="hot">status: pending_approval -&gt; approved</b>
                       also: new call to PAYMENTS_URL: POST
                       <span class="m">cause: src/server.ts:8, src/server.ts:23  [proven]</span>
   C2  7 requests      currency added (USD)
+                      <span class="m">your request names this; the value was not judged</span>
 
   6 of 14 identical   <span class="m">for the requests that ran</span>
   5 areas not checked src/server.ts:23: 'pending_approval' never ran</pre></div>
@@ -65,7 +66,7 @@ P["noise"] = (468, f'''<div class="c"><h2>Compare naively and<br>it <span class=
 <div style="margin-top:28px">''' + "".join(f'<div style="display:flex;align-items:center;height:42px"><span style="width:84px">{a}</span><div style="height:24px;width:{max(c*28,3):.0f}px;background:{HOT};border-radius:4px"></div><b style="margin-left:12px">{b}</b></div>' for a,b,c in rows) + f'''</div>
 <p style="margin-top:24px;padding-top:22px;border-top:2px solid {INK}"><b>Match list items by ID instead: 0% at every setting.</b></p>
 <p class="m s" style="margin-top:14px">Our refund test app. Resampled from 40 real runs. One small app, so expect other rates elsewhere.</p></div>''')
-P["how"] = (470, f'''<div class="c"><h2>Run it. Don't guess.</h2><div style="margin-top:26px">''' + "".join(f'<div style="display:flex;gap:22px;padding:11px 0;border-top:1px solid #cfc4ad"><b class="hot" style="width:20px">{i}</b><b style="width:190px">{t}</b><span>{d}</span></div>' for i,(t,d) in enumerate([("Replay","Same requests, same starting data, old and new version."),("Compare","Responses, database writes, outgoing calls."),("Remove noise","Old against old first. What differs there is noise."),("Find the cause","Undo each edit alone. See which difference disappears."),("Match the request","A model may judge this part. The card says so."),("Admit the gaps","List what never ran. Every time.")],1)) + '''</div><p class="m s" style="margin-top:18px">Whether something changed is decided by running code, never by a model.</p></div>''')
+P["how"] = (470, f'''<div class="c"><h2>Run it. Don't guess.</h2><div style="margin-top:26px">''' + "".join(f'<div style="display:flex;gap:22px;padding:11px 0;border-top:1px solid #cfc4ad"><b class="hot" style="width:20px">{i}</b><b style="width:190px">{t}</b><span>{d}</span></div>' for i,(t,d) in enumerate([("Replay","Same requests, same starting data, old and new version."),("Compare","Responses, database writes, outgoing calls."),("Remove noise","Old against old first. What differs there is noise."),("Find the cause","Undo each edit alone. See which difference disappears."),("Match the request","Is the changed field named in your words? No model."),("Admit the gaps","List what never ran. Every time.")],1)) + '''</div><p class="m s" style="margin-top:18px">Whether something changed is decided by running code, never by a model.</p></div>''')
 P["social-preview"] = (440, P["hero"][1].replace('class="c"', 'class="c" style="border-radius:0"').replace('<p class="m s" style="margin-top:26px">', '<p hidden>'))
 def shot(k):
     h, body = P[k]; t = tempfile.mkdtemp(); f = pathlib.Path(t)/"p.html"; f.write_text(f"<!doctype html><meta charset=utf-8><style>{CSS}</style>{body}")
