@@ -23,13 +23,13 @@ Use invented names and data. Never paste customer data, secrets or private code.
 
 ## Challenge the design
 
-Read [docs/DESIGN.md](../docs/DESIGN.md) and look for a way to make Sidecommit call an unrequested change "as you asked", or hide one completely. That is the worst thing it could do, so those reports come first.
+Read [docs/DESIGN.md](../docs/DESIGN.md) and look for a way to make didntask call an unrequested change "as you asked", or hide one completely. That is the worst thing it could do, so those reports come first.
 
 ## Rules for code
 
 - **Any claim needs a number you can rerun.** Include the command, the sample size and the limits.
 - **Test against a real running app**, not only mocks.
-- **Include a case where Sidecommit should stay quiet**, such as a pure refactor.
+- **Include a case where didntask should stay quiet**, such as a pure refactor.
 - **Never weaken a test to make it pass.**
 
 ## Graphics

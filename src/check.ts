@@ -31,7 +31,7 @@ export async function check(o: Options): Promise<Result> {
   const headText = await repo.read(head, CONFIG_FILE), settingsEdited = text !== null && text !== headText;
   if (text === null) {
     text = headText ?? (await readFile(join(repo.dir, CONFIG_FILE), "utf8").catch(() => null));
-    if (text === null) throw new CouldNotCheck(`There is no ${CONFIG_FILE} yet.`, "Run: sidecommit init");
+    if (text === null) throw new CouldNotCheck(`There is no ${CONFIG_FILE} yet.`, "Run: didntask init");
     gap(0, `${CONFIG_FILE} is new, so this change chose its own settings`);
   }
   const config = parseConfig(text);
@@ -41,7 +41,7 @@ export async function check(o: Options): Promise<Result> {
   const steps = mergeRequests(mine, theirs);
   if (!steps.length) throw new CouldNotCheck(`No requests to replay. Add some to ${config.requests}.`);
 
-  const tmp = await mkdtemp(join(tmpdir(), "sidecommit-")), box = new Sandbox(config, o.id);
+  const tmp = await mkdtemp(join(tmpdir(), "didntask-")), box = new Sandbox(config, o.id);
   const stop = () => { void box.close(); };
   o.signal?.addEventListener("abort", stop);
   try {
@@ -196,7 +196,7 @@ function collectGaps(gap: (rank: number, text: string) => void, g: GapInput): vo
 }
 
 export async function save(dir: string, r: Result): Promise<void> {
-  const d = join(dir, ".sidecommit");
+  const d = join(dir, ".didntask");
   await mkdir(d, { recursive: true });
   await writeFile(join(d, ".gitignore"), "*\n");
   await writeFile(join(d, "last.json"), JSON.stringify(r, null, 1));

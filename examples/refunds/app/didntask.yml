@@ -8,4 +8,4 @@ database:
 services:
   PAYMENTS_URL:
     POST /payouts: { status: 200, body: { ok: true } }
-requests: sidecommit.requests.yml
+requests: didntask.requests.yml

@@ -59,7 +59,7 @@ export function card(r: Result, style: Style): string {
     const e = effects(c), n = c.requests.length;
     row(`${c.id}  ${n ? plural(n, "request") : "outside requests"}`, p.bold(e[0]!.text), p.warn);
     for (const x of e.slice(1, 3)) under(`also: ${x.text}`);
-    if (e.length > 3) under(p.dim(`+${e.length - 3} more effects: sidecommit show ${c.id}`));
+    if (e.length > 3) under(p.dim(`+${e.length - 3} more effects: didntask show ${c.id}`));
     under(p.dim(c.cause.strength === "proven" ? `cause: ${short(c.cause.edits.join(", "), 90)}  [proven]` : "cause: unknown"));
     out.push("");
   }
@@ -69,9 +69,9 @@ export function card(r: Result, style: Style): string {
   const gaps = r.gaps.toSorted((a, b) => a.rank - b.rank);
   row(gaps.length ? plural(gaps.length, "area") + " not checked" : "0 known gaps", gaps.length ? plain(gaps[0]!.text) : p.dim("unknown gaps are still possible"));
   for (const g of gaps.slice(1, 4)) under(plain(g.text));
-  if (gaps.length > 4) under(p.dim(`+${gaps.length - 4} more: sidecommit show`));
+  if (gaps.length > 4) under(p.dim(`+${gaps.length - 4} more: didntask show`));
   out.push("", p.dim(`  Covers only the ${ran} requests that ran. ${r.base.sha.slice(0, 7)} -> ${r.head.sha.slice(0, 7)}, ${Math.round(r.seconds)}s.`));
-  if (r.changes.length) out.push(p.dim(`  Evidence: sidecommit show ${r.changes[0]!.id}`));
+  if (r.changes.length) out.push(p.dim(`  Evidence: didntask show ${r.changes[0]!.id}`));
   return out.join("\n") + "\n";
 }
 

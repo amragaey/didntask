@@ -11,7 +11,7 @@ import { CouldNotCheck, type Call, type Json, type Obj, type Write } from "./typ
 const GATE_IMAGE = "node:24-alpine";
 // Lets us ask Node apps for their coverage before stopping them. Harmless for other languages.
 const NODE_PRELOAD = "--import=data:text/javascript,process.on(%22SIGUSR2%22,()=>process.exit(0))";
-export const COVERAGE_DIR = "/tmp/sidecommit-coverage";
+export const COVERAGE_DIR = "/tmp/didntask-coverage";
 
 const docker = (what: string, ...args: string[]) => must(what, "docker", args, { timeoutMs: 600_000 });
 const q = (name: string) => `"${name.replaceAll('"', '""')}"`;
@@ -33,8 +33,8 @@ export class Sandbox {
   private queue: Promise<unknown> = Promise.resolve();
 
   constructor(config: Config, id?: string) { this.config = config; if (id) this.id = id; }
-  private name(part: string) { return `sidecommit-${this.id}-${part}`; }
-  private get label() { return ["--label", `sidecommit=${this.id}`]; }
+  private name(part: string) { return `didntask-${this.id}-${part}`; }
+  private get label() { return ["--label", `didntask=${this.id}`]; }
 
   /** Creates something in Docker, remembered so that cleaning up can wait for it. */
   private async make(what: string, ...args: string[]): Promise<string> {
@@ -168,7 +168,7 @@ export class Sandbox {
     this.stopped = true;
     await Promise.allSettled(this.busy);
     await this.admin?.end().catch(() => {});
-    const mine = async (...list: string[]) => [...new Set((await run("docker", [...list, "--filter", `label=sidecommit=${this.id}`])).out.split("\n").filter(Boolean))];
+    const mine = async (...list: string[]) => [...new Set((await run("docker", [...list, "--filter", `label=didntask=${this.id}`])).out.split("\n").filter(Boolean))];
     const containers = await mine("ps", "-aq");
     if (containers.length) await run("docker", ["rm", "-f", "-v", ...containers]);
     const [networks, images] = await Promise.all([mine("network", "ls", "-q"), mine("images", "-q")]);
@@ -238,7 +238,7 @@ export class App {
   async stop(): Promise<void> {
     await run("docker", ["rm", "-f", "-v", this.p.app, this.p.gate]);
     if (this.p.reader) { await this.p.reader.query("SELECT pg_drop_replication_slot($1)", [this.p.slot]).catch(() => {}); await this.p.reader.end().catch(() => {}); }
-    if (this.box.config.database) await run("docker", ["network", "disconnect", "-f", this.p.net, `sidecommit-${this.box.id}-db`]);
+    if (this.box.config.database) await run("docker", ["network", "disconnect", "-f", this.p.net, `didntask-${this.box.id}-db`]);
     await run("docker", ["network", "rm", this.p.net]);
   }
 }

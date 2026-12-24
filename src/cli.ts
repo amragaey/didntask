@@ -9,12 +9,12 @@ import { exampleRepo } from "./demo.ts";
 import { Repo } from "./git.ts";
 import { CouldNotCheck, type Result } from "./types.ts";
 
-const HELP = `Sidecommit shows what your change does that you never asked for.
+const HELP = `didntask shows what your change does that you never asked for.
 
-  sidecommit demo                 see a real card on a small example app
-  sidecommit init                 write starter settings for this project
-  sidecommit check                compare this branch with the main one
-  sidecommit show [C1]            evidence for one change, or everything not checked
+  didntask demo                 see a real card on a small example app
+  didntask init                 write starter settings for this project
+  didntask check                compare this branch with the main one
+  didntask show [C1]            evidence for one change, or everything not checked
 
 Options for check
   --task "..."      what you asked for, in your own words
@@ -25,7 +25,7 @@ Options for check
 Exit codes: 0 nothing to decide, 1 changes to judge, 2 could not check everything.
 Needs git and Docker.`;
 
-const SETTINGS = `# How Sidecommit runs your app. Guide: README.md
+const SETTINGS = `# How didntask runs your app. Guide: README.md
 app:
   dockerfile: Dockerfile
   port: 3000
@@ -43,7 +43,7 @@ database:
 #   PAYMENTS_URL:
 #     POST /payouts: { status: 200, body: { ok: true } }
 
-requests: sidecommit.requests.yml
+requests: didntask.requests.yml
 `;
 const REQUESTS = `# Requests to replay on both versions, in order.
 scenarios:
@@ -77,18 +77,18 @@ async function main(argv: string[]): Promise<number> {
   }
   if (command === "show") {
     const root = await Repo.open(process.cwd()).then(r => r.dir, () => process.cwd());
-    const text = (await readFile(join(process.cwd(), ".sidecommit", "last.json"), "utf8").catch(() => null)) ?? (await readFile(join(root, ".sidecommit", "last.json"), "utf8").catch(() => null));
-    if (!text) throw new CouldNotCheck("Nothing to show yet.", "Run: sidecommit check");
+    const text = (await readFile(join(process.cwd(), ".didntask", "last.json"), "utf8").catch(() => null)) ?? (await readFile(join(root, ".didntask", "last.json"), "utf8").catch(() => null));
+    if (!text) throw new CouldNotCheck("Nothing to show yet.", "Run: didntask check");
     console.log(detail(JSON.parse(text) as Result, id ?? null, { color }));
     return 0;
   }
   if (command === "init") {
     const { dir } = await Repo.open(process.cwd());
-    for (const [name, text] of [[CONFIG_FILE, SETTINGS], ["sidecommit.requests.yml", REQUESTS]] as const) {
+    for (const [name, text] of [[CONFIG_FILE, SETTINGS], ["didntask.requests.yml", REQUESTS]] as const) {
       if (await exists(join(dir, name))) console.log(`${name} already exists, left as it is`);
       else { await writeFile(join(dir, name), text); console.log(`${name} written`); }
     }
-    console.log(`\nEdit both, commit them to your main branch, then run: sidecommit check`);
+    console.log(`\nEdit both, commit them to your main branch, then run: didntask check`);
     return 0;
   }
   console.error(`Unknown command "${command}".\n\n${HELP}`);

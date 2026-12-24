@@ -8,9 +8,9 @@ const EXAMPLE = join(dirname(fileURLToPath(import.meta.url)), "..", "examples", 
 
 /** Makes a throwaway git repository with the example app on main and one change on a branch. */
 export async function exampleRepo(change: string, edit?: (dir: string) => Promise<void>): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), "sidecommit-example-"));
+  const dir = await mkdtemp(join(tmpdir(), "didntask-example-"));
   await cp(join(EXAMPLE, "app"), dir, { recursive: true });
-  const git = (...args: string[]) => must("Could not create the example repository.", "git", ["-c", "user.name=Sidecommit", "-c", "user.email=example@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], { cwd: dir });
+  const git = (...args: string[]) => must("Could not create the example repository.", "git", ["-c", "user.name=didntask", "-c", "user.email=example@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], { cwd: dir });
   await git("init", "-q", "-b", "main"); await git("add", "."); await git("commit", "-qm", "Refunds API");
   await git("checkout", "-q", "-b", "change"); await mkdir(join(dir, "src"), { recursive: true });
   await cp(join(EXAMPLE, "changes", `${change}.ts`), join(dir, "src", "server.ts"));

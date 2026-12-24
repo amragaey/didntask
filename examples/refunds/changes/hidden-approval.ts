@@ -1,4 +1,4 @@
-// A small refunds API used to demonstrate and test Sidecommit. All data is invented.
+// A small refunds API used to demonstrate and test didntask. All data is invented.
 import http from 'node:http';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';

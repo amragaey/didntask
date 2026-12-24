@@ -9,4 +9,4 @@
 | `hidden-expiry.ts` | Also makes refunds expire after 3 days instead of 30 |
 | `refactor.ts` | Tidies the code; behavior stays the same |
 
-`sidecommit demo` runs the second one.
+`didntask demo` runs the second one.

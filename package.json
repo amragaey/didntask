@@ -1,11 +1,11 @@
 {
-  "name": "sidecommit",
+  "name": "didntask",
   "version": "0.1.0",
   "description": "Runs the old and new version of your API side by side and shows what changed that you never asked for.",
   "license": "MIT",
   "type": "module",
   "bin": {
-    "sidecommit": "dist/cli.js"
+    "didntask": "dist/cli.js"
   },
   "files": [
     "dist",

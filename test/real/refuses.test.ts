@@ -14,8 +14,8 @@ test("a version that stops while starting is not a result", async () => {
 });
 test("a change can't remove a request or loosen the settings that check it", async () => {
   const r = await compare("hidden-approval", async d => {
-    await swap(d, "sidecommit.requests.yml", /  large refund:[\s\S]*?(?=  overview:)/, "");
-    await swap(d, "sidecommit.yml", "requests:", "timeout_ms: 1\nrequests:");
+    await swap(d, "didntask.requests.yml", /  large refund:[\s\S]*?(?=  overview:)/, "");
+    await swap(d, "didntask.yml", "requests:", "timeout_ms: 1\nrequests:");
   });
   assert.equal(count(r, "failed"), 0);
   assert.equal(r.requests.filter(q => q.id.startsWith("large refund/")).length, 4);

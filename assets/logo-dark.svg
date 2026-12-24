@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 380" role="img" aria-label="A cat giving the side-eye">
-<g stroke="#f3ecdd" stroke-linecap="round" stroke-linejoin="round">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 590 420" role="img" aria-label="A cat giving the side-eye while pushing a red box you did not ask for off the table">
+<g transform="translate(84 4) scale(.86)"><g stroke="#f3ecdd" stroke-linecap="round" stroke-linejoin="round">
 <path fill="#17140f" stroke-width="13" d="M74 214 C66 160 62 92 71 34 C73 24 83 22 91 30 C112 50 132 72 150 95 C194 83 246 82 290 94 C308 70 329 47 351 28 C359 21 369 25 370 35 C377 92 374 158 366 212 C371 286 312 342 221 343 C128 344 70 288 74 214 Z"/>
 <path fill="#f3ecdd" stroke-width="5" d="M91 62 C104 76 115 90 126 104 C114 111 104 120 95 131 C91 108 90 84 91 62 Z M350 60 C338 74 327 88 316 103 C328 110 338 119 346 130 C350 107 351 83 350 60 Z"/>
 <path fill="#17140f" stroke-width="10" d="M108 196 C132 191 164 192 194 199 C195 226 178 243 152 243 C126 243 107 224 108 196 Z M247 199 C277 191 309 190 334 195 C335 223 317 243 291 243 C265 243 247 226 247 199 Z"/>
@@ -9,4 +9,12 @@
 <path fill="none" stroke-width="9" d="M184 304 C205 299 236 299 262 296"/>
 <path fill="none" stroke-width="7" d="M92 262 L34 252 M94 281 L38 289 M349 262 L406 250 M347 281 L403 287"/>
 </g><g fill="#f3ecdd"><ellipse cx="176" cy="217" rx="15" ry="19"/><ellipse cx="316" cy="216" rx="15" ry="19"/></g>
-<g fill="#17140f"><circle cx="181" cy="210" r="4.5"/><circle cx="321" cy="209" r="4.5"/></g></svg>
+<g fill="#17140f"><circle cx="181" cy="210" r="4.5"/><circle cx="321" cy="209" r="4.5"/></g></g>
+<g stroke-linecap="round" stroke-linejoin="round" fill="none">
+<rect x="16" y="222" width="76" height="76" rx="9" fill="#17140f" stroke="#f3ecdd" stroke-width="10"/><path d="M54 242 V278 M36 260 H72" stroke="#f3ecdd" stroke-width="11"/>
+<path fill="#17140f" stroke="#f3ecdd" stroke-width="11" d="M302 302 C306 272 340 256 398 254 C424 253 440 262 440 279 C440 295 428 302 410 302 Z"/>
+<path stroke="#f3ecdd" stroke-width="7" d="M412 270 H424 M412 285 H424"/>
+<g transform="rotate(27 458 298)"><rect x="447" y="222" width="76" height="76" rx="9" fill="#e8431f" stroke="#f3ecdd" stroke-width="10"/><path d="M485 242 V278 M467 260 H503" stroke="#fffaf0" stroke-width="11"/></g>
+<path stroke="#f3ecdd" stroke-width="7" d="M550 196 C562 208 569 222 571 238 M518 356 V374 M546 350 V382"/>
+<path stroke="#f3ecdd" stroke-width="13" d="M8 305 H466 M52 311 V412 M422 311 V412"/>
+</g></svg>

@@ -1,14 +1,14 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
-    <img src="assets/logo.svg" width="200" alt="Sidecommit, a cat giving the side-eye">
+    <img src="assets/logo.svg" width="200" alt="didntask: a cat giving the side-eye while pushing a red box off the table">
   </picture>
 </p>
 
-<h1 align="center">Sidecommit</h1>
+<h1 align="center">didntask</h1>
 
 <p align="center">
-  <em>Gives your agent's pull request the side-eye.</em>
+  <em>You didn't ask for that. The cat noticed.</em>
 </p>
 
 <p align="center">
@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/hero.png" width="880" alt="You asked for one thing. It noticed the other one. The request: add a currency to refunds. The code: also stopped asking for approval on refunds over $500.">
+  <img src="assets/hero.png" width="880" alt="You asked for one thing. It noticed the other one. The request: add a currency to refunds. The code: also stopped asking for approval on refunds over $500. A cat keeps the box you asked for on the table and pushes the other one off.">
 </p>
 
 <p align="center">
@@ -38,17 +38,17 @@
 
 You know this cat. You bring it a pull request: 900 lines, green tests, a cheerful description. It doesn't read the description. It looks at one line near the bottom. Then it looks at you.
 
-Sidecommit runs the old and new versions of your API with the same requests, compares what they **do**, and shows one short card: what changed because you asked, what changed anyway, and what nobody checked.
+didntask runs the old and new versions of your API with the same requests, compares what they **do**, and shows one short card: what changed because you asked, what changed anyway, and what nobody checked.
 
 ## Before / after
 
 <p align="center">
-  <img src="assets/before-after.png" width="880" alt="The diff looks fine. The refund does not. Two of 15 changed lines replace one approval limit with a table that lists euros and pounds but not dollars. The card shows 3 requests changed that were not asked for: status went from pending approval to approved, and the payout is now sent at once.">
+  <img src="assets/before-after.png" width="880" alt="The diff looks fine. The refund does not. Two of 15 changed lines replace one approval limit with a table that lists euros and pounds but not dollars. The card lists 2 changes to judge. The first: status went from pending approval to approved and a payment call is now made, caused by lines 8 and 23.">
 </p>
 
 The new limit table has euros and pounds. It has no dollars. So every dollar refund over $500 is approved and paid at once. In our experiment, 16 ordinary requests never noticed.
 
-Here is the card for that change, as printed by `sidecommit demo`:
+Here is the card for that change, as printed by `didntask demo`:
 
 ```text
 Task: "Add a currency field to refunds"
@@ -59,7 +59,7 @@ Task: "Add a currency field to refunds"
   C1  3 requests                status: pending_approval -> approved
                                 also: new call to PAYMENTS_URL: POST
                                 also: no longer calls to PAYMENTS_URL: POST
-                                +13 more effects: sidecommit show C1
+                                +13 more effects: didntask show C1
                                 cause: src/server.ts:8, src/server.ts:23  [proven]
 
   C2  7 requests                currency added (USD)
@@ -71,13 +71,13 @@ Task: "Add a currency field to refunds"
                                 src/server.ts:37: 2 changed lines never ran
                                 src/server.ts:60: 404, { error: 'refund_not_found' }] never ran
                                 routes no request reached: unknown without an OpenAPI file
-                                +1 more: sidecommit show
+                                +1 more: didntask show
 
   Covers only the 14 requests that ran. 7f16ccd -> 11df00e, 20s.
-  Evidence: sidecommit show C1
+  Evidence: didntask show C1
 ```
 
-`sidecommit show C1` prints the old and new value of every difference.
+`didntask show C1` prints the old and new value of every difference.
 
 ## Numbers
 
@@ -137,24 +137,24 @@ The whole design, including how an agent might try to cheat it: [docs/DESIGN.md]
 You need git, Node 22.18 or later, and Docker. It is not on npm yet, so run it from a copy of this repository:
 
 ```bash
-git clone https://github.com/amragaey/sidecommit && cd sidecommit
+git clone https://github.com/amragaey/didntask && cd didntask
 npm ci && npm run build
 node dist/cli.js demo
 ```
 
 The demo downloads Postgres and Node images the first time. After that it takes about 20 seconds on a 16-core Mac.
 
-**On your own API** (add `alias sidecommit="node /path/to/this/repo/dist/cli.js"` first):
+**On your own API** (add `alias didntask="node /path/to/this/repo/dist/cli.js"` first):
 
 ```bash
 cd your-api
-sidecommit init                                   # writes two starter files
+didntask init                                   # writes two starter files
 # edit them, then commit them to your main branch
 git checkout your-agents-branch
-sidecommit check --task "Add a currency to refunds"
+didntask check --task "Add a currency to refunds"
 ```
 
-`sidecommit.yml` says how to start the app:
+`didntask.yml` says how to start the app:
 
 ```yaml
 app:
@@ -170,7 +170,7 @@ services:                       # outside services get a stand-in
     POST /payouts: { status: 200, body: { ok: true } }
 ```
 
-`sidecommit.requests.yml` lists what to replay:
+`didntask.requests.yml` lists what to replay:
 
 ```yaml
 scenarios:
@@ -181,7 +181,7 @@ scenarios:
 
 Exit codes: `0` nothing to decide, `1` changes to judge, `2` something could not be checked.
 
-**What it touches.** The app runs in a container with no internet access, a throwaway database and none of your environment variables. Building the image does use the internet, as any `docker build` does. Results go to `.sidecommit/`, which git ignores; text that isn't in your code is replaced by a stand-in first.
+**What it touches.** The app runs in a container with no internet access, a throwaway database and none of your environment variables. Building the image does use the internet, as any `docker build` does. Results go to `.didntask/`, which git ignores; text that isn't in your code is replaced by a stand-in first.
 
 | Milestone | Status |
 |---|---|
@@ -214,8 +214,8 @@ Nothing. It runs on your machine and calls no paid service.
 **Doesn't something like this exist?**
 Partly. BehaviorDiff, Tusk Drift and others compare behavior and sort it by intent. We tested or read them and wrote down [what they do well](docs/RESEARCH.md#1-existing-tools). We found none that judges only against your own words *and* shows the gaps on the same card.
 
-**Why "Sidecommit"?**
-You asked for a commit. Something came along on the side.
+**Why "didntask"?**
+Because that is what you say when you find the extra change. The cat says it by pushing things off the table.
 
 ## Contributing
 

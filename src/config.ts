@@ -14,7 +14,7 @@ export interface Config {
   causeSeconds: number;
 }
 
-export const CONFIG_FILE = "sidecommit.yml";
+export const CONFIG_FILE = "didntask.yml";
 const bad = (m: string): never => { throw new CouldNotCheck(`Settings problem: ${m}`); };
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -76,7 +76,7 @@ export function parseConfig(text: string): Config {
       dockerfile: inside(str(app.dockerfile, "app.dockerfile", "Dockerfile"), "app.dockerfile"), context: inside(str(app.context, "app.context", "."), "app.context"),
       port: num(app.port, "app.port"), health: str(app.health, "app.health", "/"), env: Object.fromEntries(Object.entries(env).map(([k, v]) => [k, String(v)])), command: app.command ? str(app.command, "app.command") : null,
     },
-    database, services, requests: inside(str(f.requests, "requests", "sidecommit.requests.yml"), "requests"), openapi: f.openapi ? inside(str(f.openapi, "openapi"), "openapi") : null,
+    database, services, requests: inside(str(f.requests, "requests", "didntask.requests.yml"), "requests"), openapi: f.openapi ? inside(str(f.openapi, "openapi"), "openapi") : null,
     settleMs: num(f.settle_ms, "settle_ms", 100), timeoutMs: num(f.timeout_ms, "timeout_ms", 10_000), startMs: num(f.start_seconds, "start_seconds", 60) * 1000, causeSeconds: num(f.cause_seconds, "cause_seconds", 30),
   };
 }
