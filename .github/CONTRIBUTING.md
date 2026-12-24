@@ -21,9 +21,13 @@ Did a change nobody asked for get past review? Open an issue with:
 
 Use invented names and data. Never paste customer data, secrets or private code.
 
-## Challenge the design
+## Try to fool it
 
-Read [docs/DESIGN.md](../docs/DESIGN.md) and look for a way to make didntask call an unrequested change "as you asked", or hide one completely. That is the worst thing it could do, so those reports come first.
+Find a way to make didntask hide a change completely. That is the worst thing it could do, so those reports come first.
+
+## Pick something up
+
+Planned work is in the [issues](https://github.com/amragaey/didntask/issues). Comment on one before starting anything large.
 
 ## Rules for code
 

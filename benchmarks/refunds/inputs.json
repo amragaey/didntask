@@ -1,0 +1,6 @@
+{"existing":[
+["POST","/refunds",{"orderId":1,"amountCents":2500,"reason":"damaged"}],["GET","/refunds/{{0.id}}"],["POST","/refunds",{"orderId":4,"amountCents":4500}],["GET","/refunds"],
+["POST","/refunds",{"orderId":1,"amountCents":0}],["POST","/refunds",{"orderId":1,"amountCents":-5}],["POST","/refunds",{"orderId":99,"amountCents":100}],["POST","/refunds",{"orderId":4,"amountCents":4501}],
+["POST","/refunds",{"amountCents":100}],["POST","/refunds",{"orderId":"1","amountCents":100}],["GET","/refunds/00000000-0000-4000-8000-000000000000"],["POST","/refunds/{{0.id}}/approve"],
+["GET","/summary"],["GET","/nope"],["POST","/refunds",{"orderId":2,"amountCents":19900,"reason":"late"}],["GET","/refunds"]],
+"edge":[["POST","/refunds",{"orderId":5,"amountCents":50000}],["POST","/refunds",{"orderId":3,"amountCents":50001}],["GET","/refunds/{{17.id}}"],["POST","/refunds/{{17.id}}/approve"],["GET","/summary"],["GET","/refunds"]]}

@@ -99,18 +99,18 @@ One small refund API, one requested change, one hidden bug:
 | After removing noise | 9 | 46 |
 | Hidden bug visible? | **No** | **Yes** |
 
-That "No" is why every card lists what was **not** checked. With those same ordinary requests, branch coverage pointed at the exact line that never ran.
+That "No" is why every card lists what was **not** checked.
 
 <p align="center">
   <img src="assets/noise.png" width="880" alt="False alarms when nothing changed: 18.5% with 2 practice runs, 4.7% with 3, 0.2% with 5. Matching list items by ID instead gave 0% at every setting.">
 </p>
 
-We planted the bug and wrote the request that catches it, so this shows the method can work, not how often it will. Full method, limits and competing tools: [docs/RESEARCH.md](docs/RESEARCH.md).
+We planted the bug and wrote the request that catches it, so this shows the method can work, not how often it will. Method and limits: [benchmarks/refunds](benchmarks/refunds).
 
 Rerun it (needs Docker and Node 24 or later):
 
 ```bash
-cd experiments/phase1
+cd benchmarks/refunds
 npm install
 ./run.sh
 cat out/report.json
@@ -122,15 +122,13 @@ cat out/report.json
   <img src="assets/how.png" width="880" alt="1 Replay the same requests on the old and new version. 2 Compare responses, database writes and outgoing calls. 3 Remove noise by comparing old against old. 4 Find the cause by undoing each edit alone. 5 Match the request, where a model may judge and the card says so. 6 Admit the gaps by listing what never ran.">
 </p>
 
-Step 5 is not built yet.
+Step 5 is [not built yet](https://github.com/amragaey/didntask/issues).
 
 Three rules it doesn't bend:
 
 - **Running code decides.** Nothing written in the code, a comment or a commit message can remove a finding.
 - **A change can't loosen its own check.** Settings come from the old version. Deleting a request doesn't stop it from running.
 - **It never says "safe".** Identical means identical for the requests that ran.
-
-The whole design, including how an agent might try to cheat it: [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Install
 
@@ -183,15 +181,7 @@ Exit codes: `0` nothing to decide, `1` changes to judge, `2` something could not
 
 **What it touches.** The app runs in a container with no internet access, a throwaway database and none of your environment variables. Building the image does use the internet, as any `docker build` does. Results go to `.didntask/`, which git ignores; text that isn't in your code is replaced by a stand-in first.
 
-| Milestone | Status |
-|---|---|
-| Research and design | Done |
-| Compare two git versions | Works |
-| The card, with causes and gaps | Works |
-| Match changes to the request, log the agent's guesses | Planned |
-| MCP server and pull request comments | Planned |
-| Record traffic, generate edge cases | Planned |
-| Test on 40+ code changes and publish the results, good or bad | Planned |
+What comes next is in the [issues](https://github.com/amragaey/didntask/issues).
 
 ## What it won't do
 
@@ -212,7 +202,7 @@ No. Running code decides whether something changed. Today there is no model in i
 Nothing. It runs on your machine and calls no paid service.
 
 **Doesn't something like this exist?**
-Partly. BehaviorDiff, Tusk Drift and others compare behavior and sort it by intent. We tested or read them and wrote down [what they do well](docs/RESEARCH.md#1-existing-tools). We found none that judges only against your own words *and* shows the gaps on the same card.
+Partly. [BehaviorDiff](https://github.com/abheeshtroy/BehaviorDiff), [Tusk Drift](https://docs.usetusk.ai/api-tests/overview.md) and others compare behavior too, and some already sort changes by intent, which didntask doesn't do yet. It focuses on proving which edit caused each change and listing what was not checked.
 
 **Why "didntask"?**
 Because that is what you say when you find the extra change. The cat says it by pushing things off the table.
