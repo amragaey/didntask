@@ -48,8 +48,8 @@ export interface Change {
   requests: string[];
   differences: Difference[];
   cause: { edits: string[]; strength: "proven" | "unknown" };
-  label: "unclear"; // the judgment milestone adds "as_asked" and "not_asked"
-  judgedBy: "none";
+  label: "asked" | "unasked" | "unclear"; // the judgment milestone adds "as_asked" and "not_asked"
+  judgedBy: "names" | "none";
 }
 
 export interface Gap { rank: number; text: string }

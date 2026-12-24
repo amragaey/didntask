@@ -107,7 +107,7 @@ export class Sandbox {
   }
   async sql(db: Database, dir: string, files: string[]): Promise<void> {
     for (const f of files) {
-      const text = await readFile(join(dir, f), "utf8").catch(() => { throw new CouldNotCheck(`The SQL file ${f} is missing.`); });
+      const text = await readFile(join(dir, f), "utf8").catch(() => { throw new CouldNotCheck(`The SQL file ${f} is missing.`, "Fix the path under database in didntask.yml. If the app has no Postgres database, delete the database part."); });
       await this.inside(db.name, c => c.query(text), db).catch(e => { throw e instanceof CouldNotCheck ? e : new CouldNotCheck(`The SQL file ${f} failed.`, (e as Error).message); });
     }
   }

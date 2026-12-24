@@ -4,8 +4,8 @@ import { exitCode } from "../../src/card.ts";
 import { app, compare, swap, texts } from "./helpers.ts";
 
 test("the hidden approval change is found, separate from the requested field, with its cause", async () => {
-  const r = await compare("hidden-approval");
-  assert.equal(r.changes.length, 2);
+  const r = await compare("hidden-approval", undefined, "Add a currency field to refunds");
+  assert.deepEqual(r.changes.map(c => c.label), ["unasked", "asked"]);
   const [hidden, asked] = r.changes;
   assert.ok(texts(r)[0]!.includes("status: pending_approval -> approved"));
   assert.ok(texts(r)[0]!.includes("new call to PAYMENTS_URL: POST"));
@@ -31,4 +31,10 @@ test("a database column and a write that no response shows are found", async () 
   assert.match(all, /database column refunds\.note: added/);
   assert.match(all, /saved audit_log\.action/);
   assert.ok(!r.changes.some(c => c.differences.some(d => d.at.startsWith("response"))));
+});
+test("an extra field on the same line as the requested one is shown on its own", async () => {
+  const r = await compare("only-asked", dir => swap(dir, app, "currency: r.currency,", "currency: r.currency, internalOrder: r.order_id,"), "Add a currency field to refunds");
+  assert.deepEqual(r.changes.map(c => c.label), ["unasked", "asked"]);
+  assert.ok(texts(r)[0]!.every(t => t.includes("internalOrder")) && texts(r)[1]!.every(t => t.includes("currency")));
+  assert.equal(exitCode(r), 1);
 });

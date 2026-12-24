@@ -11,7 +11,8 @@ test("a pure refactor is quiet, including the list whose order is random", async
   assert.equal(exitCode(r), 0);
 });
 test("a change that does only what was asked shows only that", async () => {
-  const r = await compare("only-asked");
-  assert.equal(r.changes.length, 1);
+  const r = await compare("only-asked", undefined, "Add a currency field to refunds");
+  assert.deepEqual(r.changes.map(c => c.label), ["asked"]);
+  assert.equal(exitCode(r), 0);
   assert.ok(texts(r)[0]!.every(t => t.includes("currency added")));
 });

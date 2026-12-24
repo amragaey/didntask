@@ -37,7 +37,7 @@ export function effects(c: Change): Effect[] {
 
 export function exitCode(r: Result): number {
   if (r.requests.some(x => x.result === "failed")) return 2;
-  return r.changes.length ? 1 : 0;
+  return r.changes.some(c => c.label !== "asked") ? 1 : 0;
 }
 
 export interface Style { color: boolean }
@@ -54,10 +54,14 @@ export function card(r: Result, style: Style): string {
   if (r.task) out.push(p.dim("      from the command line, not verified"));
   out.push("");
   if (ran * 2 < total) out.push(p.hot(`! MOSTLY NOT CHECKED: ${ran} of ${total} requests ran`), "");
-  if (r.changes.length) out.push(p.hot(`! ${plural(r.changes.length, "change")} for you to judge`), "");
+  const labelled = (l: Change["label"]) => r.changes.filter(c => c.label === l).length, unasked = labelled("unasked"), unclear = labelled("unclear");
+  if (unasked) out.push(p.hot(`! ${plural(unasked, "change")} your request doesn't mention`));
+  if (unclear) out.push(p.warn(`! ${plural(unclear, "change")} for you to judge`));
+  if (unasked + unclear) out.push("");
   for (const c of r.changes) {
     const e = effects(c), n = c.requests.length;
-    row(`${c.id}  ${n ? plural(n, "request") : "outside requests"}`, p.bold(e[0]!.text), p.warn);
+    row(`${c.id}  ${n ? plural(n, "request") : "outside requests"}`, p.bold(e[0]!.text), c.label === "unasked" ? p.hot : c.label === "asked" ? p.ok : p.warn);
+    if (c.label === "asked") under(p.dim("your request names this; the value was not judged"));
     for (const x of e.slice(1, 3)) under(`also: ${x.text}`);
     if (e.length > 3) under(p.dim(`+${e.length - 3} more effects: didntask show ${c.id}`));
     under(p.dim(c.cause.strength === "proven" ? `cause: ${short(c.cause.edits.join(", "), 90)}  [proven]` : "cause: unknown"));
@@ -82,6 +86,7 @@ export function detail(r: Result, id: string | null, style: Style): string {
     const c = r.changes.find(x => x.id.toLowerCase() === id.toLowerCase());
     if (!c) return `There is no change ${id}. Known: ${r.changes.map(x => x.id).join(", ") || "none"}\n`;
     out.push(p.bold(`${c.id}  ${effects(c)[0]!.text}`), "", `Cause: ${c.cause.edits.join(", ") || "unknown"}`);
+    if (r.task) out.push(`Your request: ${{ asked: "names this; the value was not judged", unasked: "doesn't mention this", unclear: "mentions this, so you decide" }[c.label]}`);
     out.push(p.dim(c.cause.strength === "proven" ? "Proven: putting these edits back made the differences below disappear." : "No single edit could be shown to cause this."));
     for (const [step, ds] of Map.groupBy(c.differences, d => d.step)) {
       const q = r.requests.find(x => x.id === step);

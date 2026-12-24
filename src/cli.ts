@@ -88,6 +88,7 @@ async function main(argv: string[]): Promise<number> {
       if (await exists(join(dir, name))) console.log(`${name} already exists, left as it is`);
       else { await writeFile(join(dir, name), text); console.log(`${name} written`); }
     }
+    if (!(await exists(join(dir, "Dockerfile")))) console.log("\nThere is no Dockerfile here. didntask needs one that starts your app; set app.dockerfile if it lives elsewhere.");
     console.log(`\nEdit both, commit them to your main branch, then run: didntask check`);
     return 0;
   }
