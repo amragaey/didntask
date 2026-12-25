@@ -20,6 +20,11 @@ test("nothing private reaches the file, and equal text stays equal", () => {
   assert.equal((a!.body as { note: string }).note, "damaged");
   assert.equal(b!.request, `GET /users/${encodeURIComponent((a!.body as { email: string }).email)}?q=text%202&page=2`);
 });
+test("an address with a double slash keeps every part", () => {
+  const r = new Recorder(words);
+  r.add("GET", "//refunds/1", undefined, 200, {});
+  assert.equal(steps(r)[0]!.request, "GET //refunds/1");
+});
 test("an id made by an earlier request is taken from the replay, not the recording", () => {
   const r = new Recorder(words), id = "3f0c2c1e-5b7a-4c0e-9d59-0a6f5d0f7a11";
   r.add("POST", "/refunds", { orderId: 1, amount: 7 }, 201, { data: { id }, n: 7 });
