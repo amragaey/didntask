@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { spawnSync } from "node:child_process";
 import { access, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
@@ -7,10 +8,12 @@ import { check, save } from "./check.ts";
 import { CONFIG_FILE } from "./config.ts";
 import { exampleRepo } from "./demo.ts";
 import { Repo } from "./git.ts";
+import { requireTools } from "./needs.ts";
 import { CouldNotCheck, type Result } from "./types.ts";
 
 const HELP = `didntask shows what your change does that you never asked for.
 
+  didntask install              add the skill to your coding agent
   didntask demo                 see a real card on a small example app
   didntask init                 write starter settings for this project
   didntask check                compare this branch with the main one
@@ -57,6 +60,13 @@ const color = process.stdout.isTTY && !process.env.NO_COLOR;
 const exists = (p: string) => access(p).then(() => true, () => false);
 
 async function main(argv: string[]): Promise<number> {
+  if (argv[0] === "install" && !argv.some(a => a === "-h" || a === "--help")) {
+    // The skills tool can't check requirements itself, so check them before it adds anything.
+    await requireTools();
+    const r = spawnSync("npx", ["-y", "skills", "add", "amragaey/didntask", ...argv.slice(1)], { stdio: "inherit", shell: process.platform === "win32" });
+    if (r.status !== 0) throw new CouldNotCheck("The skill was not added.", "Try it directly: npx skills add amragaey/didntask");
+    return 0;
+  }
   const { values: v, positionals: [command = "help", id] } = parseArgs({ args: argv, allowPositionals: true, options: { task: { type: "string" }, base: { type: "string" }, head: { type: "string" }, json: { type: "boolean" }, help: { type: "boolean", short: "h" }, version: { type: "boolean" } } });
   if (v.version) { console.log((JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8")) as { version: string }).version); return 0; }
   if (v.help || command === "help") { console.log(HELP); return 0; }
@@ -64,6 +74,7 @@ async function main(argv: string[]): Promise<number> {
   const stop = new AbortController();
   for (const s of ["SIGINT", "SIGTERM"] as const) process.once(s, () => { say("Stopping and cleaning up"); stop.abort(); });
 
+  if (command === "check" || command === "demo" || command === "init") await requireTools();
   if (command === "check" || command === "demo") {
     const demo = command === "demo" ? await exampleRepo("hidden-approval") : null;
     if (demo) say("Example: an agent was asked to add a currency to refunds");
