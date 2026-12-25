@@ -24,6 +24,26 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm run test:real
+  action:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          npm ci --omit=dev --ignore-scripts
+          echo "EXAMPLE=$(node -e 'import("./src/demo.ts").then(async m => console.log(await m.exampleRepo("hidden-approval")))')" >> "$GITHUB_ENV"
+      - id: found
+        uses: ./
+        with: { task: Add a currency field to refunds, working-directory: "${{ env.EXAMPLE }}", base: main, head: change, comment: false }
+      - run: |
+          test "${{ steps.found.outputs.result }}" = 1
+          grep -q "^      C1 .*status: pending_approval -> approved" "$RUNNER_TEMP/didntask.md"
+          grep -q "from the workflow, not verified" "$RUNNER_TEMP/didntask.md"
+      - id: broken
+        continue-on-error: true
+        uses: ./
+        with: { task: Anything, working-directory: "${{ env.EXAMPLE }}", base: main, head: main, comment: false }
+      - run: test "${{ steps.broken.outcome }}" = failure && grep -q "COULD NOT CHECK" "$RUNNER_TEMP/didntask.md"
   install:
     runs-on: ubuntu-latest
     timeout-minutes: 10

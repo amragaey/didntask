@@ -60,6 +60,8 @@ export interface Result {
   base: { ref: string; sha: string };
   head: { ref: string; sha: string };
   task: string | null;
+  /** Where the task text came from, shown on the card. */
+  taskFrom?: string;
   requests: { id: string; method: string; path: string; result: "identical" | "changed" | "same_error" | "failed"; why?: string }[];
   changes: Change[];
   gaps: Gap[];

@@ -1,6 +1,6 @@
 name: release
 on:
-  push: { tags: ["v*"] }
+  push: { tags: ["v*.*.*"] }
 permissions: { contents: read }
 jobs:
   test:
@@ -26,3 +26,5 @@ jobs:
       - run: npm pack && mv didntask-*.tgz didntask.tgz
       - run: gh release create "$GITHUB_REF_NAME" didntask.tgz --verify-tag --generate-notes
         env: { GH_TOKEN: "${{ github.token }}" }
+      - name: Move the tag that the GitHub Action is used by
+        run: git tag -f "${GITHUB_REF_NAME%%.*}" && git push -f origin "${GITHUB_REF_NAME%%.*}"

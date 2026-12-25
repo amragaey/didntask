@@ -51,7 +51,7 @@ export function card(r: Result, style: Style): string {
   const under = (t: string) => out.push(`  ${" ".repeat(LEFT)}${t}`);
   const total = r.requests.length, failed = count("failed"), ran = total - failed;
   out.push("", p.bold(r.task ? `Task: "${short(plain(r.task), 90)}"` : "Task: none given, so changes can't be matched to a request"));
-  if (r.task) out.push(p.dim("      from the command line, not verified"));
+  if (r.task) out.push(p.dim(`      from ${short(plain(r.taskFrom ?? "the command line"), 60)}, not verified`));
   out.push("");
   if (ran * 2 < total) out.push(p.hot(`! MOSTLY NOT CHECKED: ${ran} of ${total} requests ran`), "");
   const labelled = (l: Change["label"]) => r.changes.filter(c => c.label === l).length, unasked = labelled("unasked"), unclear = labelled("unclear");
