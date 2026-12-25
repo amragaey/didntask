@@ -5,10 +5,13 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { card, detail, exitCode, plain } from "./card.ts";
 import { check, save } from "./check.ts";
+import { codeWords } from "./clean.ts";
 import { CONFIG_FILE } from "./config.ts";
 import { exampleRepo } from "./demo.ts";
 import { Repo } from "./git.ts";
 import { requireTools } from "./needs.ts";
+import { run } from "./proc.ts";
+import { record, RECORDED_FILE, Recorder } from "./record.ts";
 import { CouldNotCheck, type Result } from "./types.ts";
 
 const HELP = `didntask shows what your change does that you never asked for.
@@ -16,6 +19,7 @@ const HELP = `didntask shows what your change does that you never asked for.
   didntask install              add the skill to your coding agent
   didntask demo                 see a real card on a small example app
   didntask init                 write starter settings for this project
+  didntask record --to <url>    save requests sent to your running app, to replay later
   didntask check                compare this branch with the main one
   didntask show [C1]            evidence for one change, or everything not checked
 
@@ -67,7 +71,7 @@ async function main(argv: string[]): Promise<number> {
     if (r.status !== 0) throw new CouldNotCheck("The skill was not added.", "Try it directly: npx skills add amragaey/didntask");
     return 0;
   }
-  const { values: v, positionals: [command = "help", id] } = parseArgs({ args: argv, allowPositionals: true, options: { task: { type: "string" }, "task-from": { type: "string" }, base: { type: "string" }, head: { type: "string" }, json: { type: "boolean" }, help: { type: "boolean", short: "h" }, version: { type: "boolean" } } });
+  const { values: v, positionals: [command = "help", id] } = parseArgs({ args: argv, allowPositionals: true, options: { task: { type: "string" }, "task-from": { type: "string" }, to: { type: "string" }, port: { type: "string" }, base: { type: "string" }, head: { type: "string" }, json: { type: "boolean" }, help: { type: "boolean", short: "h" }, version: { type: "boolean" } } });
   if (v.version) { console.log((JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8")) as { version: string }).version); return 0; }
   if (v.help || command === "help") { console.log(HELP); return 0; }
   const say = (t: string) => { if (!v.json) console.error(color ? `\u001b[2m${t}…\u001b[0m` : `${t}...`); };
@@ -91,6 +95,19 @@ async function main(argv: string[]): Promise<number> {
     const text = (await readFile(join(process.cwd(), ".didntask", "last.json"), "utf8").catch(() => null)) ?? (await readFile(join(root, ".didntask", "last.json"), "utf8").catch(() => null));
     if (!text) throw new CouldNotCheck("Nothing to show yet.", "Run: didntask check");
     console.log(detail(JSON.parse(text) as Result, id ?? null, { color }));
+    return 0;
+  }
+  if (command === "record") {
+    const { dir } = await Repo.open(process.cwd()), file = join(dir, RECORDED_FILE);
+    if (!v.to) throw new CouldNotCheck("Where is your app running?", "For example: didntask record --to http://localhost:3000");
+    if (await exists(file)) throw new CouldNotCheck(`${RECORDED_FILE} already exists.`, "Use it or delete it first, so nothing is overwritten.");
+    // Path words the project itself uses: file names, and anything after a slash in its code. Data and test files don't count.
+    const paths = await Promise.all([run("git", ["ls-files"], { cwd: dir }), run("git", ["grep", "-IohE", "/[A-Za-z][A-Za-z0-9_-]*", "--", ".", ":!*.sql", ":!*.json", ":!*.csv", ":!*.md", ":!*test*", ":!*spec*", ":!*fixture*", ":!*seed*"], { cwd: dir })]);
+    const recorder = new Recorder(await codeWords([dir], []), paths.flatMap(p => p.out.split("\n")));
+    await record(v.to, Number(v.port ?? 8080), recorder, stop.signal, port => console.log(`Send requests or point your tests to http://localhost:${port}. Press Ctrl+C to finish.`));
+    if (!recorder.size) throw new CouldNotCheck("Nothing was recorded.", `Requests must go to the didntask address, not to ${v.to}.`);
+    await writeFile(file, recorder.yaml());
+    console.log(`${recorder.size} requests written to ${RECORDED_FILE}${recorder.skipped ? `, ${recorder.skipped} skipped` : ""}. Unknown text was replaced. Read the file, then move what you need to your requests file.`);
     return 0;
   }
   if (command === "init") {
