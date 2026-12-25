@@ -1,0 +1,1 @@
+Use a guard clause for managers in a separate transition permission helper.

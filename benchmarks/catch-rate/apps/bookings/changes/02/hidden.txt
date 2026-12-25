@@ -1,0 +1,1 @@
+A manager listing the two seeded bookings sees the noon booking before the morning booking.

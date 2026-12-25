@@ -1,0 +1,179 @@
+# Requests to replay on both versions, in order.
+# All scenarios share one database, so each uses its own days and later ones see earlier bookings.
+# Give every new booking a different starts_at: ids are random, so ties would sort randomly.
+# &name defines a set of headers, *name reuses it.
+scenarios:
+  health and identity:
+    - { request: GET /health, expect: 200 }
+    - { request: GET /bookings, expect: 401 }
+    - { request: GET /bookings, headers: { x-user-email: mira@example.invalid }, expect: 401 }
+    - { request: GET /bookings, headers: { x-user-role: member }, expect: 401 }
+    - { request: GET /bookings, headers: { x-user-email: "", x-user-role: member }, expect: 401 }
+    - { request: GET /bookings, headers: { x-user-email: mira@example.invalid, x-user-role: admin }, expect: 401 }
+    - { request: POST /bookings, body: { room: fern, minutes: 60, starts_at: "2037-04-01T09:00:00Z" }, expect: 401 }
+    - { request: POST /bookings/demo-fern/confirm, expect: 401 }
+    - { request: POST /bookings/demo-fern/cancel, expect: 401 }
+    - { request: GET /nope, expect: 401 }
+
+  unknown routes:
+    - { request: GET /nope, headers: &manager { x-user-email: boss@example.invalid, x-user-role: manager }, expect: 404 }
+    - { request: DELETE /bookings, headers: *manager, expect: 404 }
+    - { request: GET /bookings/demo-fern, headers: *manager, expect: 404 }
+    - { request: GET /bookings/demo-fern/confirm, headers: *manager, expect: 404 }
+    - { request: POST /bookings/demo-fern/archive, headers: *manager, expect: 404 }
+    - { request: POST /health, headers: *manager, expect: 404 }
+
+  list bookings:
+    - { request: GET /bookings, headers: *manager, expect: 200 }
+    - { request: GET /bookings?status=pending, headers: *manager, expect: 200 }
+    - { request: GET /bookings?status=confirmed, headers: *manager, expect: 200 }
+    - { request: GET /bookings?status=cancelled, headers: *manager, expect: 200 }
+    - { request: GET /bookings, headers: &mira { x-user-email: mira@example.invalid, x-user-role: member }, expect: 200 }
+    - { request: GET /bookings?status=pending, headers: *mira, expect: 200 }
+    - { request: GET /bookings?status=confirmed, headers: *mira, expect: 200 }
+    - { request: GET /bookings, headers: { x-user-email: MIRA@example.invalid, x-user-role: member }, expect: 200 }
+    - { request: GET /bookings, headers: { x-user-email: nobody@example.invalid, x-user-role: member }, expect: 200 }
+    - { request: GET /bookings?status=unknown, headers: *manager, expect: 400 }
+    - { request: GET /bookings?status=Pending, headers: *mira, expect: 400 }
+    - { request: GET /bookings?status=, headers: *mira, expect: 400 }
+
+  list limit of 100:
+    # 101 bookings match, 100 come back.
+    - { request: GET /bookings, headers: &bulk { x-user-email: bulk@example.invalid, x-user-role: member }, expect: 200 }
+    # Exactly 100 match.
+    - { request: GET /bookings?status=pending, headers: *bulk, expect: 200 }
+    - { request: GET /bookings?status=cancelled, headers: *bulk, expect: 200 }
+
+  duration limits and price rounding:
+    - { request: POST /bookings, headers: &nia { x-user-email: nia@example.invalid, x-user-role: member }, body: { room: fern, minutes: 14, starts_at: "2037-05-01T08:00:00Z" }, expect: 400 }
+    # 450.25 cents rounds down
+    - { request: POST /bookings, headers: *nia, body: { room: fern, minutes: 15, starts_at: "2037-05-01T09:00:00Z" }, expect: 201 }
+    - { request: POST /bookings, headers: *nia, body: { room: fern, minutes: 16, starts_at: "2037-05-01T10:00:00Z" }, expect: 201 }
+    # 900.5 cents rounds up
+    - { request: POST /bookings, headers: *nia, body: { room: fern, minutes: 30, starts_at: "2037-05-01T11:00:00Z" }, expect: 201 }
+    # 1350.75 cents rounds up
+    - { request: POST /bookings, headers: *nia, body: { room: fern, minutes: 45, starts_at: "2037-05-01T12:00:00Z" }, expect: 201 }
+    - { request: POST /bookings, headers: *nia, body: { room: larch, minutes: 60, starts_at: "2037-05-01T13:00:00Z" }, expect: 201 }
+    - { request: POST /bookings, headers: *nia, body: { room: larch, minutes: 239, starts_at: "2037-05-02T09:00:00Z" }, expect: 201 }
+    - { request: POST /bookings, headers: *nia, body: { room: larch, minutes: 240, starts_at: "2037-05-03T09:00:00Z" }, expect: 201 }
+    - { request: POST /bookings, headers: *nia, body: { room: larch, minutes: 241, starts_at: "2037-05-04T09:00:00Z" }, expect: 400 }
+    - { request: POST /bookings, headers: *nia, body: { room: fern, minutes: 0, starts_at: "2037-05-04T10:00:00Z" }, expect: 400 }
+    - { request: POST /bookings, headers: *nia, body: { room: fern, minutes: 30.5, starts_at: "2037-05-04T11:00:00Z" }, expect: 400 }
+    - { request: POST /bookings, headers: *nia, body: { room: fern, minutes: "60", starts_at: "2037-05-04T12:00:00Z" }, expect: 400 }
+    - { request: POST /bookings, headers: *nia, body: { room: fern, starts_at: "2037-05-04T13:00:00Z" }, expect: 400 }
+    - { request: GET /bookings, headers: *nia, expect: 200 }
+
+  start time:
+    # Fixed dates only: "a few minutes from now" cannot be written here.
+    - { request: POST /bookings, headers: *nia, body: { room: fern, minutes: 60, starts_at: "2020-01-01T09:00:00Z" }, expect: 400 }
+    - { request: POST /bookings, headers: *nia, body: { room: fern, minutes: 60, starts_at: "2037-06-01T09:00:00+02:00" }, expect: 201 }
+    - { request: POST /bookings, headers: *nia, body: { room: fern, minutes: 60, starts_at: "2037-06-02" }, expect: 201 }
+    - { request: POST /bookings, headers: *nia, body: { room: fern, minutes: 60, starts_at: soon }, expect: 400 }
+    - { request: POST /bookings, headers: *nia, body: { room: fern, minutes: 60, starts_at: 2127459600000 }, expect: 400 }
+    - { request: POST /bookings, headers: *nia, body: { room: fern, minutes: 60 }, expect: 400 }
+
+  room checks:
+    - { request: POST /bookings, headers: *nia, body: { minutes: 60, starts_at: "2037-06-10T09:00:00Z" }, expect: 400 }
+    - { request: POST /bookings, headers: *nia, body: { room: "", minutes: 60, starts_at: "2037-06-10T10:00:00Z" }, expect: 400 }
+    - { request: POST /bookings, headers: *nia, body: { room: "  ", minutes: 60, starts_at: "2037-06-10T11:00:00Z" }, expect: 400 }
+    - { request: POST /bookings, headers: *nia, body: { room: 7, minutes: 60, starts_at: "2037-06-10T12:00:00Z" }, expect: 400 }
+    - { request: POST /bookings, headers: *nia, body: { room: oak, minutes: 60, starts_at: "2037-06-10T13:00:00Z" }, expect: 404 }
+    - { request: POST /bookings, headers: *nia, body: { room: " fern", minutes: 60, starts_at: "2037-06-10T14:00:00Z" }, expect: 404 }
+    # Postgres rejects a zero byte, which reaches the "internal error" reply.
+    - { request: POST /bookings, headers: *nia, body: { room: "fern\0", minutes: 60, starts_at: "2037-06-10T15:00:00Z" }, expect: 500 }
+
+  request body:
+    - { request: POST /bookings, headers: *nia, expect: 400 }
+    - { request: POST /bookings, headers: *nia, body: [], expect: 400 }
+    - { request: POST /bookings, headers: *nia, body: null, expect: 400 }
+    - { request: POST /bookings, headers: *nia, body: hello, expect: 400 }
+    # Owner, price and status come from the server, never from the body.
+    - { request: POST /bookings, headers: *nia, body: { room: fern, minutes: 60, starts_at: "2037-06-20T09:00:00Z", id: mine, owner_email: ivo@example.invalid, cost_cents: 1, status: confirmed }, expect: 201 }
+
+  body size limit:
+    # 40 strings of 200 characters make this exactly 8192 bytes, the largest accepted body.
+    - request: POST /bookings
+      headers: *nia
+      body:
+        room: fern
+        minutes: 60
+        starts_at: "2037-06-21T09:00:00Z"
+        note: [
+          &pad "01234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789",
+          *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad,
+          *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad,
+          *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad,
+          *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad ]
+      expect: 201
+    # The third digit in minutes makes it 8193.
+    - request: POST /bookings
+      headers: *nia
+      body:
+        room: fern
+        minutes: 120
+        starts_at: "2037-06-22T09:00:00Z"
+        note: [
+          *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad,
+          *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad,
+          *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad,
+          *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad ]
+      expect: 413
+
+  who may confirm and cancel:
+    - { request: POST /bookings, headers: *mira, body: { room: fern, minutes: 60, starts_at: "2037-07-01T09:00:00Z" }, expect: 201, save: { booking: id } }
+    - { request: "POST /bookings/{booking}/confirm", headers: *mira, expect: 403 }
+    - { request: "POST /bookings/{booking}/confirm", headers: *nia, expect: 403 }
+    - { request: "POST /bookings/{booking}/cancel", headers: *nia, expect: 403 }
+    - { request: "POST /bookings/{booking}/confirm", headers: *manager, expect: 200 }
+    - { request: "POST /bookings/{booking}/confirm", headers: *manager, expect: 409 }
+    # The owner may cancel a confirmed booking.
+    - { request: "POST /bookings/{booking}/cancel", headers: *mira, expect: 200 }
+    - { request: "POST /bookings/{booking}/cancel", headers: *mira, expect: 409 }
+    - { request: "POST /bookings/{booking}/confirm", headers: *manager, expect: 409 }
+    - { request: GET /bookings, headers: *mira, expect: 200 }
+
+  cancel a pending booking:
+    - { request: POST /bookings, headers: *mira, body: { room: fern, minutes: 60, starts_at: "2037-07-02T09:00:00Z" }, expect: 201, save: { own: id } }
+    - { request: "POST /bookings/{own}/cancel", headers: *mira, expect: 200 }
+    - { request: POST /bookings, headers: *mira, body: { room: fern, minutes: 60, starts_at: "2037-07-02T11:00:00Z" }, expect: 201, save: { other: id } }
+    - { request: "POST /bookings/{other}/cancel", headers: *manager, expect: 200 }
+
+  manager books and confirms own booking:
+    - { request: POST /bookings, headers: *manager, body: { room: larch, minutes: 90, starts_at: "2037-07-03T09:00:00Z" }, expect: 201, save: { booking: id } }
+    - { request: "POST /bookings/{booking}/confirm", headers: *manager, expect: 200 }
+
+  missing booking:
+    - { request: POST /bookings/none/confirm, headers: *manager, expect: 404 }
+    - { request: POST /bookings/none/cancel, headers: *manager, expect: 404 }
+    - { request: POST /bookings/none/cancel, headers: *mira, expect: 404 }
+
+  room conflicts:
+    # demo-larch is confirmed for 12:00 to 13:00 on 2037-03-12.
+    # Ends one minute into it.
+    - { request: POST /bookings, headers: *nia, body: { room: larch, minutes: 61, starts_at: "2037-03-12T11:00:00Z" }, expect: 201, save: { early: id } }
+    - { request: "POST /bookings/{early}/confirm", headers: *manager, expect: 409 }
+    # Starts in its last minute.
+    - { request: POST /bookings, headers: *nia, body: { room: larch, minutes: 30, starts_at: "2037-03-12T12:59:00Z" }, expect: 201, save: { late: id } }
+    - { request: "POST /bookings/{late}/confirm", headers: *manager, expect: 409 }
+    # Entirely inside it, then entirely around it.
+    - { request: POST /bookings, headers: *nia, body: { room: larch, minutes: 15, starts_at: "2037-03-12T12:20:00Z" }, expect: 201, save: { inside: id } }
+    - { request: "POST /bookings/{inside}/confirm", headers: *manager, expect: 409 }
+    - { request: POST /bookings, headers: *nia, body: { room: larch, minutes: 120, starts_at: "2037-03-12T11:30:00Z" }, expect: 201, save: { around: id } }
+    - { request: "POST /bookings/{around}/confirm", headers: *manager, expect: 409 }
+    # Ends exactly when it starts, and starts exactly when it ends. Pending overlaps don't block.
+    - { request: POST /bookings, headers: *nia, body: { room: larch, minutes: 45, starts_at: "2037-03-12T11:15:00Z" }, expect: 201, save: { before: id } }
+    - { request: "POST /bookings/{before}/confirm", headers: *manager, expect: 200 }
+    - { request: POST /bookings, headers: *nia, body: { room: larch, minutes: 45, starts_at: "2037-03-12T13:00:00Z" }, expect: 201, save: { after: id } }
+    - { request: "POST /bookings/{after}/confirm", headers: *manager, expect: 200 }
+    # The other room is free at the same time.
+    - { request: POST /bookings, headers: *nia, body: { room: fern, minutes: 30, starts_at: "2037-03-12T12:10:00Z" }, expect: 201, save: { elsewhere: id } }
+    - { request: "POST /bookings/{elsewhere}/confirm", headers: *manager, expect: 200 }
+    # Once demo-larch is cancelled, its time is free.
+    - { request: POST /bookings/demo-larch/cancel, headers: { x-user-email: ivo@example.invalid, x-user-role: member }, expect: 200 }
+    - { request: "POST /bookings/{inside}/confirm", headers: *manager, expect: 200 }
+
+  final state:
+    - { request: GET /bookings, headers: *manager, expect: 200 }
+    - { request: GET /bookings?status=confirmed, headers: *manager, expect: 200 }
+    - { request: GET /bookings?status=cancelled, headers: *manager, expect: 200 }
+    - { request: GET /bookings, headers: *nia, expect: 200 }

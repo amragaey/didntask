@@ -1,0 +1,1 @@
+Lower the maximum late fee per loan to $10.00.

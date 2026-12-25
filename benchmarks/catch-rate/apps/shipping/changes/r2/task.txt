@@ -1,0 +1,1 @@
+Move quote lookup and its missing-quote error into a helper.

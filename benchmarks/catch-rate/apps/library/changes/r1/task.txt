@@ -1,0 +1,1 @@
+Extract the loan-list response row formatting into a helper.

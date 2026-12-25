@@ -1,0 +1,1 @@
+Listing two loans with the same due date now places the larger loan ID first.

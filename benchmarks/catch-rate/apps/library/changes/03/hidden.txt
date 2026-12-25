@@ -1,0 +1,1 @@
+A member with exactly four open loans can check out a fifth available book.

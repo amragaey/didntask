@@ -1,0 +1,1 @@
+A manager buying an open swift quote exactly five days after creation gets 410 on its final valid day.

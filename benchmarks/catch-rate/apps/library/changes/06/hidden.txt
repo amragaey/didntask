@@ -1,0 +1,1 @@
+GET /loans?status=overdue also includes a previously returned loan whose due date is in the past.

@@ -1,0 +1,1 @@
+Let readers filter GET /loans by a positive integer book_id and return HTTP 400 for an invalid book_id.

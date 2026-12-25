@@ -1,0 +1,20 @@
+# How didntask runs this app.
+app:
+  dockerfile: Dockerfile
+  port: 3000
+  health: /health
+
+database:
+  env: DATABASE_URL
+  schema: schema.sql
+  seed:                    # invented data only
+    - seed.sql
+    - didntask.seed.sql    # 101 bookings for one owner, to reach the 100-row list limit
+
+# The mail service is replaced by a stand-in. It has one fixed reply per address,
+# so the "mail service failed" (502) path cannot be replayed.
+services:
+  MAIL_URL:
+    POST /send: { status: 200, body: { ok: true } }
+
+requests: didntask.requests.yml

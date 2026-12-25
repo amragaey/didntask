@@ -1,0 +1,1 @@
+On an authorized repeat purchase return the stored quote and label with HTTP 200 without buying another label.

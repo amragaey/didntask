@@ -1,0 +1,1 @@
+Extract the booking price calculation into a pure function.

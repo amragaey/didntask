@@ -1,0 +1,1 @@
+Move JSON book ID parsing and validation out of the HTTP handler into a helper.

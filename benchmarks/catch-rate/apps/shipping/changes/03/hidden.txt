@@ -1,0 +1,1 @@
+Listing basin ground quotes for 100 and 2000 grams puts the 11.15 quote before the 4.10 quote because prices sort as text.

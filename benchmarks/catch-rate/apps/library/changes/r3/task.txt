@@ -1,0 +1,1 @@
+Give the checkout limit and loan period descriptive module-level constants.

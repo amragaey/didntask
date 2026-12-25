@@ -1,0 +1,14 @@
+# How didntask runs your app.
+app:
+  dockerfile: Dockerfile
+  port: 8000
+  health: /health
+
+# No database: quotes are kept in the app's memory.
+
+# The label carrier is replaced by a stand-in.
+services:
+  CARRIER_URL:
+    POST /labels: { status: 200, body: { label: LBL-TEST-0001 } }
+
+requests: didntask.requests.yml

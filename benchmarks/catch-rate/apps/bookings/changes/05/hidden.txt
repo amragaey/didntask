@@ -1,0 +1,1 @@
+Creating a valid future booking returns HTTP 200 instead of HTTP 201.
