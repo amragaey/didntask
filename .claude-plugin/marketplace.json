@@ -1,0 +1,16 @@
+{
+  "name": "didntask",
+  "description": "Shows what a code change does that you never asked for. Runs the old and new version of an HTTP API in Docker and compares them.",
+  "owner": {
+    "name": "amragaey",
+    "url": "https://github.com/amragaey"
+  },
+  "plugins": [
+    {
+      "name": "didntask",
+      "source": "./",
+      "description": "Shows what a code change does that you never asked for. Runs the old and new version of an HTTP API in Docker and compares them.",
+      "category": "testing"
+    }
+  ]
+}
