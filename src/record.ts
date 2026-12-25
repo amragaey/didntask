@@ -56,7 +56,7 @@ export class Recorder {
     return `{${m.name}}`;
   }
   private path(url: string): string {
-    const u = new URL(url, "http://x"), segment = (s: string) => {
+    const u = new URL(`http://x${url}`), segment = (s: string) => {
       const t = decodeURIComponent(s), n = Number(t);
       const made = this.use(t) ?? (t !== "" && Number.isSafeInteger(n) ? this.use(n) : undefined);
       return made ?? (this.parts.has(t) || /^\d{1,8}$/.test(t) ? s : encodeURIComponent(this.text(t)));
