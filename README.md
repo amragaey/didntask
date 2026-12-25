@@ -38,10 +38,10 @@ Your agent says it added a currency field. The tests are green. didntask runs yo
 ## Install
 
 ```bash
-npx skills add amragaey/didntask
+npx didntask install
 ```
 
-This adds the skill to your coding agent. You need **Node 22.18+**, **git** and **Docker running**; the skill checks first and tells you what is missing. Then ask your agent:
+It checks that you have **Node 22.18+**, **git** and **Docker running**, and tells you what is missing. Then it adds the skill to your coding agent. Ask it:
 
 > Did you change anything I didn't ask for?
 
@@ -158,7 +158,7 @@ Include values on both sides of every limit in your code. A bug that no request 
 
 </details>
 
-Don't want to write requests by hand? From version 0.2.0, start your app and record them:
+Don't want to write requests by hand? Start your app and record them:
 
 ```bash
 didntask record --to http://localhost:3000   # then point your tests or browser at http://localhost:8080

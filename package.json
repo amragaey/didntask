@@ -1,6 +1,6 @@
 {
   "name": "didntask",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Runs the old and new version of your API side by side and shows what changed that you never asked for.",
   "license": "MIT",
   "type": "module",
