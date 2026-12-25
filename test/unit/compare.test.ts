@@ -8,7 +8,7 @@ const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0
 const step = (n: number): Step => ({ id: `s/${n}`, scenario: "s", source: "t", method: "GET", path: "/", headers: {}, save: {} });
 const seen = (sentAt: number, body: Json, more: Partial<Observation> = {}): Observation => ({ outcome: "completed", sentAt, status: 200, headers: {}, body, bodyKind: "json", writes: [], calls: [], settled: true, ...more });
 const run = (at: number, make: (at: number) => (Json | Observation)[]): Recording => ({
-  startup: seen(at, null), blockedHosts: [], tablesCreatedWhileRunning: [], log: "",
+  startup: seen(at, null), blockedHosts: [], tablesCreatedWhileRunning: [], counters: [], log: "",
   steps: make(at).map((b, i) => (typeof b === "object" && b !== null && "outcome" in b ? (b as unknown as Observation) : seen(at + i * 10, b as Json))),
 });
 /** Two old runs teach the noise, then old is compared with new. */

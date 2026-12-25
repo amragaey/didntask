@@ -30,14 +30,22 @@ function read(r: Sent): Pick<Observation, "status" | "headers" | "body" | "bodyK
   try { return { status: r.status!, headers, body: JSON.parse(text) as Json, bodyKind: "json" }; } catch { return { status: r.status!, headers, body: text, bodyKind: "text" }; }
 }
 
-/** Sends every request in order and records what each one caused. */
-export async function replay(app: App, steps: Step[], timeoutMs: number): Promise<Recording> {
+const shape = (v: unknown): unknown => (Array.isArray(v) ? v.map(shape) : typeof v === "object" && v !== null ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, shape(x)])) : null);
+/** True when both runs did the same things, whatever the values were. */
+export const sameShape = (a: Recording, b: Recording): boolean => a.steps.every((s, i) => { const t = b.steps[i]!; return s.outcome === t.outcome && s.status === t.status && JSON.stringify(shape([s.body, s.writes])) === JSON.stringify(shape([t.body, t.writes])); });
+const GAP = 1_000_000;
+
+/**
+ * Sends every request in order and records what each one caused.
+ * With `lineUp`, new IDs start at the same number in each later scenario, however many rows came before.
+ */
+export async function replay(app: App, steps: Step[], timeoutMs: number, lineUp = false): Promise<Recording> {
   const first = await app.settle();
   const startup: Observation = { ...blank("completed", first.now), writes: first.writes, calls: first.calls, settled: first.settled };
-  const out: Observation[] = [], saved = new Map<string, Json>();
+  const out: Observation[] = [], saved = new Map<string, Json>(), counters: string[] = [];
   let hosts = first.hosts, dead = false, scenario = "";
   for (const s of steps) {
-    if (s.scenario !== scenario) { saved.clear(); scenario = s.scenario; }
+    if (s.scenario !== scenario) { saved.clear(); scenario = s.scenario; counters.push(await app.counters(lineUp ? counters.length * GAP : 0)); }
     const path = fill(s.path, saved), body = s.body === undefined ? undefined : fill(s.body, saved), headers = fill(s.headers, saved);
     if (dead || path === undefined || headers === undefined || (s.body !== undefined && body === undefined)) { out.push(blank("not_replayed", out.at(-1)?.sentAt ?? startup.sentAt)); continue; }
     const r = await app.send({ method: s.method, path: path as string, headers: headers as Record<string, string>, ...(body === undefined ? {} : { body }) }, timeoutMs);
@@ -50,5 +58,5 @@ export async function replay(app: App, steps: Step[], timeoutMs: number): Promis
     for (const [name, at] of Object.entries(s.save)) { const v = pick(o.body, at); if (v !== undefined) saved.set(name, v); }
     out.push(o);
   }
-  return { startup, steps: out, blockedHosts: hosts, tablesCreatedWhileRunning: await app.tables(), log: "" };
+  return { startup, steps: out, blockedHosts: hosts, tablesCreatedWhileRunning: await app.tables(), counters, log: "" };
 }

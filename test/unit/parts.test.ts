@@ -8,8 +8,8 @@ import { mergeRequests, openapiRoutes, parseConfig, parseRequests } from "../../
 import { unrun } from "../../src/coverage.ts";
 import { parseChange } from "../../src/decoding.ts";
 import type { Hunk } from "../../src/git.ts";
-import { fill } from "../../src/replay.ts";
-import type { Difference, Result } from "../../src/types.ts";
+import { fill, sameShape } from "../../src/replay.ts";
+import type { Difference, Json, Recording, Result } from "../../src/types.ts";
 
 test("decoding: quotes, nulls, json, arrays, odd names and updates", () => {
   assert.deepEqual(parseChange(`table public.orders: INSERT: id[integer]:1 note[text]:'it''s [x]: ok' gone[text]:null data[jsonb]:'{"a": 1}' tags[text[]]:'{a,b}' ok[boolean]:true "Odd ""N"[numeric]:1.50 big[bigint]:9007199254740993`),
@@ -86,3 +86,9 @@ test("card: failed replays are never a clean result", () => {
   assert.match(card(r, { color: false }), /MOSTLY NOT CHECKED: 0 of 1/);
 });
 test("recorded text can't control the terminal", () => { assert.equal(plain("a\u001b[2Jb\nc\u202e"), "a[2Jb c"); });
+test("runs have the same shape when only values differ, not when a request finds nothing", () => {
+  const run = (status: number, body: Json) => ({ steps: [{ outcome: "completed", status, body, writes: [] }] }) as unknown as Recording;
+  assert.equal(sameShape(run(200, { id: 3, tags: ["a"] }), run(200, { id: 1000003, tags: ["b"] })), true);
+  assert.equal(sameShape(run(200, { id: 3 }), run(404, { id: 3 })), false);
+  assert.equal(sameShape(run(200, [{ id: 3 }]), run(200, [])), false);
+});

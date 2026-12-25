@@ -10,7 +10,7 @@ import { isNodeCode, readCoverage, type Coverage } from "./coverage.ts";
 import { Repo, revert, type Hunk } from "./git.ts";
 import { pool } from "./proc.ts";
 import { Request, situations } from "./request.ts";
-import { replay } from "./replay.ts";
+import { replay, sameShape } from "./replay.ts";
 import { type Database, Sandbox } from "./sandbox.ts";
 import { CouldNotCheck, type Change, type Difference, type Gap, type Recording, type Result, type Step } from "./types.ts";
 
@@ -72,11 +72,12 @@ export async function check(o: Options): Promise<Result> {
 
     const cleanup: Promise<void>[] = [];
     const files = [...new Set(hunks.map(h => h.file))].filter(isNodeCode);
+    let lineUp = false;
     const once = async (which: string, image: string, db: Database | null, cover?: (c: Coverage | null) => void): Promise<Recording> => {
       const app = await box.startApp(image, db && (await box.createDatabase(db)));
       try {
         await app.ready(which);
-        const r = await replay(app, steps, config.timeoutMs);
+        const r = await replay(app, steps, config.timeoutMs, lineUp);
         if (cover) cover(files.length ? await readCoverage(app, files, join(tmp, `cov-${which}`)) : null);
         return r;
       } finally { cleanup.push(app.stop().catch(() => {})); }
@@ -84,7 +85,18 @@ export async function check(o: Options): Promise<Result> {
     say(`Replaying ${steps.length} requests on both versions`);
     let oldCover: Coverage | null = null, newCover: Coverage | null = null;
     const old = (c?: (x: Coverage | null) => void) => () => once("old", oldImage, oldDb, c), fresh = (c?: (x: Coverage | null) => void) => () => once("new", newImage, newDb, c);
-    const [o1, o2, o3, n1, n2] = (await pool(PARALLEL, [old(c => (oldCover = c)), old(), old(), fresh(c => (newCover = c)), fresh()])) as [Recording, Recording, Recording, Recording, Recording];
+    const five = async () => (await pool(PARALLEL, [old(c => (oldCover = c)), old(), old(), fresh(c => (newCover = c)), fresh()])) as [Recording, Recording, Recording, Recording, Recording];
+    let runs = await five();
+    // One row more or fewer in the new version shifts every later ID, which would look like changes everywhere.
+    if (runs[0].counters.some((c, i) => i > 0 && c !== runs[3].counters[i])) {
+      say("Replaying again with new IDs lined up");
+      const covers = [oldCover, newCover] as const;
+      lineUp = true;
+      const again = await five();
+      if (sameShape(runs[0], again[0])) runs = again;
+      else { lineUp = false; [oldCover, newCover] = covers; gap(1, "the versions create different numbers of rows, so later IDs may differ: use save instead of fixed IDs in your requests"); }
+    }
+    const [o1, o2, o3, n1, n2] = runs;
 
     // Old against old: whatever differs is noise. If the third run still surprises us, run twice more.
     const noise: Noise = new Map(), olds = [o1, o2, o3];

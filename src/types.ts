@@ -38,6 +38,7 @@ export interface Recording {
   steps: Observation[];
   blockedHosts: string[];
   tablesCreatedWhileRunning: string[];
+  counters: string[]; // the database's ID counters at the start of each scenario
   log: string;
 }
 
