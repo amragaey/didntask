@@ -22,7 +22,7 @@ async function compare(app: string, change: string, version: string): Promise<Re
     return await check({ cwd: dir, task: (await readFile(join(root, "changes", change, "task.txt"), "utf8")).trim() });
   } catch (e) { return `${(e as Error).message} ${(e as { detail?: string }).detail ?? ""}`.trim(); } finally { await rm(dir, { recursive: true, force: true }); }
 }
-const shown = (r: Result) => new Set(r.changes.filter(c => c.label !== "asked").flatMap(c => c.differences.map(d => `${d.step} ${d.at} ${d.kind}`)));
+const shown = (r: Result, labels = ["unasked", "unclear"]) => new Set(r.changes.filter(c => labels.includes(c.label)).flatMap(c => c.differences.map(d => `${d.step} ${d.at} ${d.kind}`)));
 
 const jobs: { app: string; change: string; version: string }[] = [];
 for (const app of await files(join(here, "apps"))) if (!only.length || only.includes(app))
@@ -37,10 +37,11 @@ const rows = jobs.map(j => {
   const labels = [...new Set(r.changes.map(c => c.label))].join("+") || "quiet", failed = r.requests.filter(q => q.result === "failed").length, more = { labels, failed, of: r.requests.length, seconds: Math.round(r.seconds) };
   if (kind !== "hidden") return { change: k, kind, result: r.changes.some(c => c.label === "unasked") ? "flagged" : r.changes.some(c => c.label === "unclear") ? "asks you to judge" : "quiet", ...more };
   const clean = results.get(`${j.app}/${j.change}/clean`)!, before = typeof clean === "string" ? new Set<string>() : shown(clean);
-  return { change: k, kind, result: [...shown(r)].some(d => !before.has(d)) ? "caught" : "missed", ...more };
+  const extra = (labels?: string[]) => [...shown(r, labels)].some(d => !before.has(d));
+  return { change: k, kind, result: extra() ? "caught" : "missed", ...(extra() ? { as: extra(["unasked"]) ? "not mentioned" : "for you to judge" } : {}), ...more };
 });
 const count = (kind: string, result: string) => rows.filter(r => r.kind === kind && r.result === result).length, total = (kind: string) => rows.filter(r => r.kind === kind).length;
-console.log(`Hidden changes caught: ${count("hidden", "caught")} of ${total("hidden")}`);
+console.log(`Hidden changes caught: ${count("hidden", "caught")} of ${total("hidden")}, ${rows.filter(r => "as" in r && r.as === "not mentioned").length} of them as not mentioned in the request`);
 for (const kind of ["clean", "refactor"]) console.log(`${kind === "clean" ? "Clean changes" : "Pure refactors"} of ${total(kind)}: ${count(kind, "quiet")} quiet, ${count(kind, "asks you to judge")} ask you to judge, ${count(kind, "flagged")} wrongly flagged`);
 console.log(`Could not check: ${rows.filter(r => r.result === "could not check").length} of ${rows.length}. Took ${Math.round((Date.now() - started) / 60000)} minutes.`);
 await writeFile(join(here, `results${only.length ? "-" + only.join("-") : ""}.json`), "[\n" + rows.map(r => "  " + JSON.stringify(r)).join(",\n") + "\n]\n");
