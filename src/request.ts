@@ -22,7 +22,8 @@ const alike = (a: string, b: string) => {
 };
 
 export interface Situation { words: Set<string>; reads: boolean }
-const values = (v: Json | undefined): string[] => (typeof v === "string" || typeof v === "number" ? [String(v)] : typeof v === "object" && v !== null ? Object.values(v).flatMap(values) : []);
+/** "swift" or "paid delivery" says which case it is. A sentence holds too many words to say anything. */
+const values = (v: Json | undefined): string[] => (typeof v === "string" || typeof v === "number" ? [String(v)].filter(x => x.trim().split(/\s+/).length <= 3) : typeof v === "object" && v !== null ? Object.values(v).flatMap(values) : []);
 
 /**
  * What each request is about: the values it sends, those of the request that made an ID it uses, and the old answer.
