@@ -144,7 +144,7 @@ Three rules it doesn't bend:
 You need git, Node 22.18 or later, and Docker running. Works on macOS and Linux; Windows is untested.
 
 ```bash
-npm install -g https://github.com/amragaey/didntask/releases/latest/download/didntask.tgz
+npm install -g didntask
 didntask demo
 ```
 
