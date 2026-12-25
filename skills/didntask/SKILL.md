@@ -1,15 +1,28 @@
 ---
 name: didntask
 description: Checks whether a code change to an HTTP JSON API did anything the user never asked for. Runs the old and new commits in Docker with the same requests and compares responses, database writes and outgoing calls. Use after changing API code and before opening or merging a pull request, or when the user asks "did you change anything else?", "check for side effects", "is this only what I asked for?" or names didntask.
+license: MIT
+compatibility: Requires git, Node.js 22.18 or later, and Docker installed and running. Needs internet access the first time.
 ---
 
 # didntask
 
 Run the check, then show the user the card. The user judges the changes, not you.
 
+## First: is everything installed?
+
+Run this before anything else, including Setup:
+
+```bash
+node --version && git --version && docker version --format '{{.Server.Version}}'
+```
+
+It needs Node 22.18 or later, git, and a running Docker. If anything is missing, too old or not running, **stop**: tell the user what to install or start, and create no files. Don't install it yourself unless they ask.
+
+If your sandbox blocks Docker or `npx`, ask the user to allow the command. A blocked command is not a result.
+
 ## Before running
 
-- Needs git, Node 22.18 or later, and Docker running. If one is missing, say so and stop.
 - It compares **commits**. Uncommitted edits are left out. If there are any, ask the user before committing them.
 - It needs `didntask.yml`. If the project has none, see Setup.
 
