@@ -17,7 +17,7 @@ cat "$out"
 case $result in
   0) title="Nothing to decide in the requests that ran" ;;
   1) title="Changes for you to judge" ;;
-  *) title="Could not check this pull request"; result=2 ;;
+  *) title="Not everything could be checked"; result=2 ;;
 esac
 # Every line is indented, so markdown, links and @mentions inside recorded data stay plain text.
 { printf '<!-- didntask -->\n**didntask: %s**\n\n' "$title"; head -c 50000 "$out" | sed 's/^/    /'; printf '\n\nCommit %s\n' "${HEAD:0:12}"; } > "$RUNNER_TEMP/didntask.md"
