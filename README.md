@@ -150,6 +150,14 @@ didntask demo
 
 The demo downloads Postgres and Node images the first time. After that it takes about 20 seconds on a 16-core Mac.
 
+**From your coding agent.** Add the skill, then ask "did you change anything I didn't ask for?"
+
+```bash
+npx skills add amragaey/didntask
+```
+
+The agent runs the check and shows you the card. You still decide.
+
 **On your own API.** Your app needs a Dockerfile.
 
 ```bash

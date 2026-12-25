@@ -1,0 +1,45 @@
+---
+name: didntask
+description: Checks whether a code change to an HTTP JSON API did anything the user never asked for. Runs the old and new commits in Docker with the same requests and compares responses, database writes and outgoing calls. Use after changing API code and before opening or merging a pull request, or when the user asks "did you change anything else?", "check for side effects", "is this only what I asked for?" or names didntask.
+---
+
+# didntask
+
+Run the check, then show the user the card. The user judges the changes, not you.
+
+## Before running
+
+- Needs git, Node 22.18 or later, and Docker running. If one is missing, say so and stop.
+- It compares **commits**. Uncommitted edits are left out. If there are any, ask the user before committing them.
+- It needs `didntask.yml`. If the project has none, see Setup.
+
+## Run
+
+```bash
+npx -y didntask check --task "<the user's request>"
+```
+
+- `--task` must be the **user's own words, copied exactly**. Never your summary, plan or commit message: a change you describe there would be marked as requested. If you don't have their words, leave `--task` out.
+- The old version is the commit where the branch started. On the main branch, add `--base <commit before the change>`.
+- The first run downloads images and can take a few minutes. Later runs usually take under a minute.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Nothing to decide. This covers only the requests that ran |
+| 1 | There are changes for the user to judge |
+| 2 | Something could not be checked. Never report this as a pass |
+
+## Report
+
+1. Show the card as printed, including what was not checked.
+2. For each change the request doesn't mention, run `npx -y didntask show C1` (with its id) and say in one or two sentences what it does and which lines cause it.
+3. Ask whether to keep or undo it. Don't decide for the user, and don't leave a change out because you think it is harmless.
+
+Never say the change is safe. Never edit `didntask.yml` or remove requests to make a result quieter.
+
+## Setup
+
+1. Run `npx -y didntask init`. It writes `didntask.yml` and `didntask.requests.yml`.
+2. Fill in both from the project: the Dockerfile, port, health address, database schema, and requests that reach the changed code. Include values on both sides of any limit in that code.
+3. Use invented data only. Never copy customer data, secrets or a production address into these files.
+4. Show the user both files before the first run. They belong on the main branch, so that later changes can't edit their own check.
