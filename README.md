@@ -38,10 +38,10 @@ Your agent says it added a currency field. The tests are green. didntask runs yo
 ## Install
 
 ```bash
-npx didntask install
+npx skills add amragaey/didntask
 ```
 
-It checks that you have **Node 22.18+**, **git** and **Docker running**, and stops with a clear message if you don't. Then it adds the skill to your coding agent. Ask it:
+This adds the skill to your coding agent. You need **Node 22.18+**, **git** and **Docker running**; the skill checks first and tells you what is missing. Then ask your agent:
 
 > Did you change anything I didn't ask for?
 
@@ -53,7 +53,16 @@ npx didntask demo
 
 ### Works with your agent
 
-The skill installs in 78 coding agents, including Claude Code, Cursor, Codex, GitHub Copilot, Windsurf, Gemini CLI, Cline, Zed, Junie and OpenCode. We checked that it lands in the right place for every one, and ran it from question to answer in **Claude Code, Codex and OpenCode**. No agent? Use it from the [command line](#use-it-on-your-api).
+The skill installs in 78 coding agents, including Claude Code, Cursor, Codex, GitHub Copilot, Windsurf, Gemini CLI, Cline, Zed, Junie and OpenCode. We checked that it lands in the right place for every one, and ran it from question to answer in **Claude Code, Codex and OpenCode**.
+
+Prefer plugins?
+
+| | |
+|---|---|
+| Claude Code | `/plugin install didntask --marketplace amragaey/didntask` |
+| Codex | `codex plugin marketplace add amragaey/didntask`, then `codex plugin add didntask@didntask` |
+
+No agent? Use it from the [command line](#use-it-on-your-api).
 
 ## Why
 
