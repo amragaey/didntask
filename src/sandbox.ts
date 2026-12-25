@@ -18,7 +18,7 @@ const q = (name: string) => `"${name.replaceAll('"', '""')}"`;
 const secret = () => randomBytes(18).toString("hex");
 
 export interface Database { name: string; user: string; password: string }
-export interface Sent { sentAt: number; status?: number; headers?: Record<string, string | string[]>; body?: string; error?: string }
+export interface Sent { sentAt: number; doneAt?: number; status?: number; headers?: Record<string, string | string[]>; body?: string; error?: string }
 
 export class Sandbox {
   id = randomBytes(4).toString("hex");

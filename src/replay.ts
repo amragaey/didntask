@@ -43,7 +43,7 @@ export async function replay(app: App, steps: Step[], timeoutMs: number): Promis
     const r = await app.send({ method: s.method, path: path as string, headers: headers as Record<string, string>, ...(body === undefined ? {} : { body }) }, timeoutMs);
     const e = await app.settle();
     hosts = e.hosts;
-    const o = blank("completed", r.sentAt);
+    const o = blank("completed", r.sentAt); o.doneAt = r.doneAt;
     if (r.error) { dead = !(await app.running()); o.outcome = r.error === "timeout" ? "timeout" : "app_crashed"; }
     else Object.assign(o, read(r));
     Object.assign(o, { writes: e.writes, calls: e.calls, settled: e.settled });
