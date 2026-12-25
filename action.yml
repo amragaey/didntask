@@ -1,0 +1,59 @@
+name: didntask
+description: Comments on a pull request with the behavior changes nobody asked for
+author: amragaey
+branding: { icon: eye, color: orange }
+inputs:
+  task:
+    description: What was asked for. The pull request title if empty.
+  working-directory:
+    description: Where the repository was checked out
+    default: .
+  base:
+    description: The old version. The pull request's base branch if empty.
+  head:
+    description: The new version. The pull request's last commit if empty.
+  comment:
+    description: Set to false to only write the job summary
+    default: "true"
+  fail-on-changes:
+    description: Set to true to fail the check when there are changes to judge
+    default: "false"
+  token:
+    description: Used for the comment only
+    default: ${{ github.token }}
+outputs:
+  result:
+    description: 0 nothing to decide, 1 changes to judge, 2 could not check
+    value: ${{ steps.check.outputs.result }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v5
+      with: { node-version: 24 }
+    # The token is not passed here: this step builds and runs the pull request's code.
+    - id: check
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        TASK: ${{ inputs.task || github.event.pull_request.title }}
+        TASK_FROM: ${{ inputs.task && 'the workflow' || 'the pull request title' }}
+        BASE: ${{ inputs.base || github.event.pull_request.base.sha }}
+        HEAD: ${{ inputs.head || github.event.pull_request.head.sha }}
+        ACTION: ${{ github.action_path }}
+      run: bash "$ACTION/action/check.sh"
+    - if: inputs.comment == 'true' && github.event.pull_request
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        REPO: ${{ github.repository }}
+        PR: ${{ github.event.pull_request.number }}
+        ACTION: ${{ github.action_path }}
+      run: bash "$ACTION/action/comment.sh"
+    - shell: bash
+      env:
+        RESULT: ${{ steps.check.outputs.result }}
+        STRICT: ${{ inputs.fail-on-changes }}
+      run: |
+        if [ "$RESULT" = 0 ]; then exit 0; fi
+        if [ "$RESULT" = 1 ] && [ "$STRICT" != true ]; then exit 0; fi
+        exit 1

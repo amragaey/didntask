@@ -38,10 +38,10 @@ Your agent says it added a currency field. The tests are green. didntask runs yo
 ## Install
 
 ```bash
-npx didntask install
+npx skills add amragaey/didntask
 ```
 
-It checks that you have **Node 22.18+**, **git** and **Docker running**, and stops with a clear message if you don't. Then it adds the skill to your coding agent. Ask it:
+This adds the skill to your coding agent. You need **Node 22.18+**, **git** and **Docker running**; the skill checks first and tells you what is missing. Then ask your agent:
 
 > Did you change anything I didn't ask for?
 
@@ -53,7 +53,16 @@ npx didntask demo
 
 ### Works with your agent
 
-The skill installs in 78 coding agents, including Claude Code, Cursor, Codex, GitHub Copilot, Windsurf, Gemini CLI, Cline, Zed, Junie and OpenCode. We checked that it lands in the right place for every one, and ran it from question to answer in **Claude Code, Codex and OpenCode**. No agent? Use it from the [command line](#use-it-on-your-api).
+The skill installs in 78 coding agents, including Claude Code, Cursor, Codex, GitHub Copilot, Windsurf, Gemini CLI, Cline, Zed, Junie and OpenCode. We checked that it lands in the right place for every one, and ran it from question to answer in **Claude Code, Codex and OpenCode**.
+
+Prefer plugins?
+
+| | |
+|---|---|
+| Claude Code | `/plugin install didntask --marketplace amragaey/didntask` |
+| Codex | `codex plugin marketplace add amragaey/didntask`, then `codex plugin add didntask@didntask` |
+
+No agent? Use it from the [command line](#use-it-on-your-api).
 
 ## Why
 
@@ -145,7 +154,26 @@ didntask record --to http://localhost:3000   # then point your tests or browser 
 
 It only records apps on your own computer. Headers are never saved, and text that isn't in your code is replaced. Read the file before you commit it.
 
-Once it works, commit both files to your main branch. Exit codes for CI: `0` nothing to decide, `1` changes to judge, `2` something could not be checked.
+Once it works, commit both files to your main branch. Exit codes: `0` nothing to decide, `1` changes to judge, `2` something could not be checked.
+
+### On pull requests
+
+Posts the card as a comment and keeps it up to date. Needs the two files above on your main branch.
+
+```yaml
+# .github/workflows/didntask.yml
+on: pull_request
+permissions: { contents: read, pull-requests: write }
+jobs:
+  didntask:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - uses: amragaey/didntask@v0
+```
+
+It compares with the pull request's title, or with `task:` if you set it. The check fails when something could not be checked; add `fail-on-changes: true` to also fail on changes to judge. Pull requests from forks can't comment, so their card is in the job summary.
 
 ## Limits
 

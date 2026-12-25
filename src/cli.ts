@@ -71,7 +71,7 @@ async function main(argv: string[]): Promise<number> {
     if (r.status !== 0) throw new CouldNotCheck("The skill was not added.", "Try it directly: npx skills add amragaey/didntask");
     return 0;
   }
-  const { values: v, positionals: [command = "help", id] } = parseArgs({ args: argv, allowPositionals: true, options: { task: { type: "string" }, to: { type: "string" }, port: { type: "string" }, base: { type: "string" }, head: { type: "string" }, json: { type: "boolean" }, help: { type: "boolean", short: "h" }, version: { type: "boolean" } } });
+  const { values: v, positionals: [command = "help", id] } = parseArgs({ args: argv, allowPositionals: true, options: { task: { type: "string" }, "task-from": { type: "string" }, to: { type: "string" }, port: { type: "string" }, base: { type: "string" }, head: { type: "string" }, json: { type: "boolean" }, help: { type: "boolean", short: "h" }, version: { type: "boolean" } } });
   if (v.version) { console.log((JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8")) as { version: string }).version); return 0; }
   if (v.help || command === "help") { console.log(HELP); return 0; }
   const say = (t: string) => { if (!v.json) console.error(color ? `\u001b[2m${t}…\u001b[0m` : `${t}...`); };
@@ -84,7 +84,7 @@ async function main(argv: string[]): Promise<number> {
     if (demo) say("Example: an agent was asked to add a currency to refunds");
     try {
       const task = demo ? "Add a currency field to refunds" : v.task;
-      const r = await check({ cwd: demo ?? process.cwd(), progress: say, signal: stop.signal, ...(task ? { task } : {}), ...(v.base ? { base: v.base } : {}), ...(v.head ? { head: v.head } : {}) });
+      const r = await check({ cwd: demo ?? process.cwd(), progress: say, signal: stop.signal, ...(task ? { task } : {}), ...(v["task-from"] ? { taskFrom: v["task-from"] } : {}), ...(v.base ? { base: v.base } : {}), ...(v.head ? { head: v.head } : {}) });
       await save(demo ? process.cwd() : (await Repo.open(process.cwd())).dir, r);
       console.log(v.json ? JSON.stringify(r, null, 1) : card(r, { color }));
       return demo ? 0 : exitCode(r);
