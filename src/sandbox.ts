@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import pg from "pg";
 import type { Config } from "./config.ts";
 import { parseChange } from "./decoding.ts";
@@ -14,6 +14,8 @@ const NODE_PRELOAD = "--import=data:text/javascript,process.on(%22SIGUSR2%22,()=
 export const COVERAGE_DIR = "/tmp/didntask-coverage";
 
 const docker = (what: string, ...args: string[]) => must(what, "docker", args, { timeoutMs: 600_000 });
+// Builds keep a state file in the home folder, which coding agents' sandboxes block. Keep it with our temporary files.
+const buildEnv = (dir: string) => ({ ...process.env, BUILDX_CONFIG: join(dirname(dir), "buildx") });
 const q = (name: string) => `"${name.replaceAll('"', '""')}"`;
 const secret = () => randomBytes(18).toString("hex");
 
@@ -37,9 +39,10 @@ export class Sandbox {
   private get label() { return ["--label", `didntask=${this.id}`]; }
 
   /** Creates something in Docker, remembered so that cleaning up can wait for it. */
-  private async make(what: string, ...args: string[]): Promise<string> {
+  private make(what: string, ...args: string[]): Promise<string> { return this.track(() => docker(what, ...args)); }
+  private async track(start: () => Promise<string>): Promise<string> {
     if (this.stopped) throw new CouldNotCheck("Stopped before finishing.");
-    const job = docker(what, ...args);
+    const job = start();
     this.busy.add(job);
     try { return await job; } finally { this.busy.delete(job); }
   }
@@ -75,7 +78,7 @@ export class Sandbox {
 
   async build(dir: string, tag: string): Promise<string> {
     const image = this.name(tag), { dockerfile, context } = this.config.app;
-    await this.make(`The ${tag} version did not build.`, "build", "-q", ...this.label, "-t", image, "-f", join(dir, dockerfile), join(dir, context));
+    await this.track(() => must(`The ${tag} version did not build.`, "docker", ["build", "-q", ...this.label, "-t", image, "-f", join(dir, dockerfile), join(dir, context)], { timeoutMs: 600_000, env: buildEnv(dir) }));
     return image;
   }
 
