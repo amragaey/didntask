@@ -1,0 +1,1 @@
+A manager retrying a completed refund after the event starts receives 409.

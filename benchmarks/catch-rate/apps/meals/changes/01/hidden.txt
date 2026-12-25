@@ -1,0 +1,1 @@
+GET /menu?vegetarian=true lists Reed Bowl before Cloud Tart because the name sort now runs backwards.

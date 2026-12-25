@@ -1,0 +1,1 @@
+Extract the occupied-seat query from hold creation into a helper that returns the count.

@@ -51,6 +51,8 @@ export interface Change {
   differences: Difference[];
   cause: { edits: string[]; strength: "proven" | "unknown" };
   label: "asked" | "unasked" | "unclear"; // the judgment milestone adds "as_asked" and "not_asked"
+  /** The word of the request that ties it to every affected request. */
+  about?: string;
   judgedBy: "names" | "none";
 }
 

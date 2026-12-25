@@ -1,0 +1,217 @@
+# Requests to replay on both versions, in order. All data is invented.
+# The app's clock is stopped at 2030-01-07T12:00:00.000Z (see didntask.yml).
+# Orders are kept from one scenario to the next.
+scenarios:
+  basics:
+    - { request: GET /health, expect: 200 }
+    - { request: GET /menu, expect: 200 }
+    - { request: GET /orders, expect: 200 }
+
+  unknown routes:
+    - { request: GET /, expect: 404 }
+    - { request: POST /menu, body: {}, expect: 404 }
+    - { request: GET /orders/1, expect: 404 }
+    - { request: DELETE /orders/1, expect: 404 }
+    - { request: PATCH /orders/abc/status, body: { status: cooking, role: kitchen }, expect: 404 }
+
+  # Fee is 200 + round(km * 45), and free from a 5000 subtotal.
+  delivery fee and distance:
+    - { request: POST /orders, body: { deliverAt: "2030-01-08T12:00:00.000Z", distanceKm: 0.01, items: [{ sku: cloud-tart, quantity: 1 }] }, expect: 201 }
+    - { request: POST /orders, body: { deliverAt: "2030-01-08T12:00:00.000Z", distanceKm: 1, items: [{ sku: reed-bowl, quantity: 1 }] }, expect: 201 }
+    # 45.45 rounds down, 112.5 rounds up
+    - { request: POST /orders, body: { deliverAt: "2030-01-08T12:00:00.000Z", distanceKm: 1.01, items: [{ sku: ember-pie, quantity: 1 }] }, expect: 201 }
+    - { request: POST /orders, body: { deliverAt: "2030-01-08T12:00:00.000Z", distanceKm: 2.5, items: [{ sku: ember-pie, quantity: 1 }] }, expect: 201 }
+    - { request: POST /orders, body: { deliverAt: "2030-01-08T12:00:00.000Z", distanceKm: 8, items: [{ sku: reed-bowl, quantity: 2 }, { sku: cloud-tart, quantity: 1 }] }, expect: 201 }
+    - { request: POST /orders, body: { deliverAt: "2030-01-08T12:00:00.000Z", distanceKm: 8.01, items: [{ sku: reed-bowl, quantity: 1 }] }, expect: 422 }
+    - { request: POST /orders, body: { deliverAt: "2030-01-08T12:00:00.000Z", distanceKm: 0, items: [{ sku: reed-bowl, quantity: 1 }] }, expect: 422 }
+    - { request: POST /orders, body: { deliverAt: "2030-01-08T12:00:00.000Z", distanceKm: -1, items: [{ sku: reed-bowl, quantity: 1 }] }, expect: 422 }
+    - { request: POST /orders, body: { deliverAt: "2030-01-08T12:00:00.000Z", distanceKm: "3", items: [{ sku: reed-bowl, quantity: 1 }] }, expect: 422 }
+    - { request: POST /orders, body: { deliverAt: "2030-01-08T12:00:00.000Z", items: [{ sku: reed-bowl, quantity: 1 }] }, expect: 422 }
+
+  free delivery:
+    # subtotals 4800, 5000 and 5025; 4800 is the highest below 5000 that the menu allows
+    - { request: POST /orders, body: { deliverAt: "2030-01-08T12:00:00.000Z", distanceKm: 3, items: [{ sku: reed-bowl, quantity: 5 }, { sku: cloud-tart, quantity: 1 }] }, expect: 201 }
+    - { request: POST /orders, body: { deliverAt: "2030-01-08T12:00:00.000Z", distanceKm: 3, items: [{ sku: ember-pie, quantity: 4 }] }, expect: 201 }
+    - { request: POST /orders, body: { deliverAt: "2030-01-08T12:00:00.000Z", distanceKm: 3, items: [{ sku: ember-pie, quantity: 3 }, { sku: cloud-tart, quantity: 3 }] }, expect: 201 }
+    # free delivery does not extend the delivery area
+    - { request: POST /orders, body: { deliverAt: "2030-01-08T12:00:00.000Z", distanceKm: 8.01, items: [{ sku: ember-pie, quantity: 4 }] }, expect: 422 }
+
+  basket size:
+    - { request: POST /orders, body: { deliverAt: "2030-01-08T12:00:00.000Z", distanceKm: 1, items: [{ sku: cloud-tart, quantity: 20 }] }, expect: 201 }
+    - { request: POST /orders, body: { deliverAt: "2030-01-08T12:00:00.000Z", distanceKm: 1, items: [{ sku: cloud-tart, quantity: 21 }] }, expect: 422 }
+    - { request: POST /orders, body: { deliverAt: "2030-01-08T12:00:00.000Z", distanceKm: 1, items: [{ sku: cloud-tart, quantity: 10 }, { sku: reed-bowl, quantity: 5 }, { sku: ember-pie, quantity: 5 }] }, expect: 201 }
+    - { request: POST /orders, body: { deliverAt: "2030-01-08T12:00:00.000Z", distanceKm: 1, items: [{ sku: cloud-tart, quantity: 10 }, { sku: reed-bowl, quantity: 6 }, { sku: ember-pie, quantity: 5 }] }, expect: 422 }
+
+  bad items:
+    - { request: POST /orders, body: { deliverAt: "2030-01-08T12:00:00.000Z", distanceKm: 1 }, expect: 422 }
+    - { request: POST /orders, body: { deliverAt: "2030-01-08T12:00:00.000Z", distanceKm: 1, items: [] }, expect: 422 }
+    - { request: POST /orders, body: { deliverAt: "2030-01-08T12:00:00.000Z", distanceKm: 1, items: reed-bowl }, expect: 422 }
+    - { request: POST /orders, body: { deliverAt: "2030-01-08T12:00:00.000Z", distanceKm: 1, items: [null] }, expect: 422 }
+    - { request: POST /orders, body: { deliverAt: "2030-01-08T12:00:00.000Z", distanceKm: 1, items: [{ sku: moon-soup, quantity: 1 }] }, expect: 422 }
+    - { request: POST /orders, body: { deliverAt: "2030-01-08T12:00:00.000Z", distanceKm: 1, items: [{ sku: reed-bowl, quantity: 1 }, { sku: reed-bowl, quantity: 1 }] }, expect: 422 }
+    - { request: POST /orders, body: { deliverAt: "2030-01-08T12:00:00.000Z", distanceKm: 1, items: [{ sku: reed-bowl, quantity: 0 }] }, expect: 422 }
+    - { request: POST /orders, body: { deliverAt: "2030-01-08T12:00:00.000Z", distanceKm: 1, items: [{ sku: reed-bowl, quantity: -1 }] }, expect: 422 }
+    - { request: POST /orders, body: { deliverAt: "2030-01-08T12:00:00.000Z", distanceKm: 1, items: [{ sku: reed-bowl, quantity: 1.5 }] }, expect: 422 }
+    - { request: POST /orders, body: { deliverAt: "2030-01-08T12:00:00.000Z", distanceKm: 1, items: [{ sku: reed-bowl, quantity: "2" }] }, expect: 422 }
+    - { request: POST /orders, body: { deliverAt: "2030-01-08T12:00:00.000Z", distanceKm: 1, items: [{ sku: reed-bowl }] }, expect: 422 }
+
+  extra fields:
+    # extra fields on an item are kept in the answer, extra fields on the order are not
+    - { request: POST /orders, body: { deliverAt: "2030-01-08T12:00:00.000Z", distanceKm: 1, items: [{ sku: reed-bowl, quantity: 1, note: no onions }], total: 1, status: delivered }, expect: 201 }
+
+  booking window:
+    # from 15 minutes ahead to 7 days ahead, both included
+    - { request: POST /orders, body: { deliverAt: "2030-01-07T12:14:59.999Z", distanceKm: 1, items: [{ sku: reed-bowl, quantity: 1 }] }, expect: 422 }
+    - { request: POST /orders, body: { deliverAt: "2030-01-07T12:15:00.000Z", distanceKm: 1, items: [{ sku: reed-bowl, quantity: 1 }] }, expect: 201 }
+    - { request: POST /orders, body: { deliverAt: "2030-01-14T12:00:00.000Z", distanceKm: 1, items: [{ sku: reed-bowl, quantity: 1 }] }, expect: 201 }
+    - { request: POST /orders, body: { deliverAt: "2030-01-14T12:00:00.001Z", distanceKm: 1, items: [{ sku: reed-bowl, quantity: 1 }] }, expect: 422 }
+    - { request: POST /orders, body: { deliverAt: "2030-01-06T12:00:00.000Z", distanceKm: 1, items: [{ sku: reed-bowl, quantity: 1 }] }, expect: 422 }
+
+  kitchen hours:
+    # open from 11:00 up to, not including, 21:00 UTC
+    - { request: POST /orders, body: { deliverAt: "2030-01-08T10:59:59.999Z", distanceKm: 1, items: [{ sku: reed-bowl, quantity: 1 }] }, expect: 422 }
+    - { request: POST /orders, body: { deliverAt: "2030-01-08T11:00:00.000Z", distanceKm: 1, items: [{ sku: reed-bowl, quantity: 1 }] }, expect: 201 }
+    - { request: POST /orders, body: { deliverAt: "2030-01-08T20:59:59.999Z", distanceKm: 1, items: [{ sku: reed-bowl, quantity: 1 }] }, expect: 201 }
+    - { request: POST /orders, body: { deliverAt: "2030-01-08T21:00:00.000Z", distanceKm: 1, items: [{ sku: reed-bowl, quantity: 1 }] }, expect: 422 }
+
+  time format:
+    - { request: POST /orders, body: { deliverAt: "2030-01-08T12:00:00Z", distanceKm: 1, items: [{ sku: reed-bowl, quantity: 1 }] }, expect: 422 }
+    - { request: POST /orders, body: { deliverAt: "2030-01-08T12:00:00.000+00:00", distanceKm: 1, items: [{ sku: reed-bowl, quantity: 1 }] }, expect: 422 }
+    - { request: POST /orders, body: { deliverAt: tomorrow, distanceKm: 1, items: [{ sku: reed-bowl, quantity: 1 }] }, expect: 422 }
+    - { request: POST /orders, body: { deliverAt: 1894104000000, distanceKm: 1, items: [{ sku: reed-bowl, quantity: 1 }] }, expect: 422 }
+    - { request: POST /orders, body: { distanceKm: 1, items: [{ sku: reed-bowl, quantity: 1 }] }, expect: 422 }
+
+  which error comes first:
+    - { request: POST /orders, body: { deliverAt: tomorrow, distanceKm: 9, items: [] }, expect: 422 }
+    - { request: POST /orders, body: { deliverAt: "2030-01-08T12:00:00.000Z", distanceKm: 9, items: [] }, expect: 422 }
+    - { request: POST /orders, body: { deliverAt: "2030-01-08T12:00:00.000Z", distanceKm: 9, items: [{ sku: moon-soup, quantity: 21 }] }, expect: 422 }
+
+  body checks:
+    - { request: POST /orders, expect: 400 }
+    - { request: POST /orders, body: "{not json", expect: 400 }
+    - { request: POST /orders, body: [], expect: 400 }
+    - { request: POST /orders, body: {}, expect: 422 }
+
+  body size:
+    # exactly 8192 bytes is accepted; quantity 10 instead of 1 makes it 8193
+    - request: POST /orders
+      body:
+        deliverAt: "2030-01-08T12:00:00.000Z"
+        distanceKm: 1
+        items: [{ sku: reed-bowl, quantity: 1 }]
+        pad:
+          - &pad "\
+            01234567890123456789012345678901234567890123456789\
+            01234567890123456789012345678901234567890123456789\
+            01234567890123456789012345678901234567890123456789\
+            01234567890123456789012345678901234567890123456789\
+            01234567890123456789012345678901234567890123456789\
+            01234567890123456789012345678901234567890123456789\
+            01234567"
+          - *pad
+          - *pad
+          - *pad
+          - *pad
+          - *pad
+          - *pad
+          - *pad
+          - *pad
+          - *pad
+          - *pad
+          - *pad
+          - *pad
+          - *pad
+          - *pad
+          - *pad
+          - *pad
+          - *pad
+          - *pad
+          - *pad
+          - *pad
+          - *pad
+          - *pad
+          - *pad
+          - *pad
+          - *pad
+      expect: 201
+    - request: POST /orders
+      body:
+        deliverAt: "2030-01-08T12:00:00.000Z"
+        distanceKm: 1
+        items: [{ sku: reed-bowl, quantity: 10 }]
+        pad: [*pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad, *pad]
+      expect: 413
+
+  order from placed to delivered:
+    - { request: POST /orders, body: { deliverAt: "2030-01-09T12:30:00.000Z", distanceKm: 2, items: [{ sku: ember-pie, quantity: 2 }] }, expect: 201, save: { order: id } }
+    # placed: only cooking (kitchen) or cancelled (manager)
+    - { request: "PATCH /orders/{order}/status", body: { status: ready, role: kitchen }, expect: 409 }
+    - { request: "PATCH /orders/{order}/status", body: { status: delivered, role: courier }, expect: 409 }
+    - { request: "PATCH /orders/{order}/status", body: { status: placed, role: kitchen }, expect: 409 }
+    - { request: "PATCH /orders/{order}/status", body: { status: cooking, role: manager }, expect: 403 }
+    - { request: "PATCH /orders/{order}/status", body: { status: cooking, role: courier }, expect: 403 }
+    - { request: "PATCH /orders/{order}/status", body: { status: cooking }, expect: 403 }
+    - { request: "PATCH /orders/{order}/status", body: { status: cancelled, role: kitchen }, expect: 403 }
+    - { request: "PATCH /orders/{order}/status", body: { status: cooking, role: kitchen }, expect: 200 }
+    # cooking: only ready (kitchen)
+    - { request: "PATCH /orders/{order}/status", body: { status: cooking, role: kitchen }, expect: 409 }
+    - { request: "PATCH /orders/{order}/status", body: { status: cancelled, role: manager }, expect: 409 }
+    - { request: "PATCH /orders/{order}/status", body: { status: delivered, role: courier }, expect: 409 }
+    - { request: "PATCH /orders/{order}/status", body: { status: ready, role: courier }, expect: 403 }
+    - { request: "PATCH /orders/{order}/status", body: { status: ready, role: manager }, expect: 403 }
+    - { request: "PATCH /orders/{order}/status", body: { status: ready, role: kitchen }, expect: 200 }
+    # ready: only delivered (courier)
+    - { request: "PATCH /orders/{order}/status", body: { status: ready, role: kitchen }, expect: 409 }
+    - { request: "PATCH /orders/{order}/status", body: { status: cancelled, role: manager }, expect: 409 }
+    - { request: "PATCH /orders/{order}/status", body: { status: delivered, role: kitchen }, expect: 403 }
+    - { request: "PATCH /orders/{order}/status", body: { status: delivered, role: manager }, expect: 403 }
+    - { request: "PATCH /orders/{order}/status", body: { status: delivered, role: courier }, expect: 200 }
+    # delivered: nothing more
+    - { request: "PATCH /orders/{order}/status", body: { status: delivered, role: courier }, expect: 409 }
+    - { request: "PATCH /orders/{order}/status", body: { status: cancelled, role: manager }, expect: 409 }
+
+  cancelled order:
+    - { request: POST /orders, body: { deliverAt: "2030-01-09T13:00:00.000Z", distanceKm: 2, items: [{ sku: cloud-tart, quantity: 2 }] }, expect: 201, save: { order: id } }
+    - { request: "PATCH /orders/{order}/status", body: { status: cancelled, role: courier }, expect: 403 }
+    - { request: "PATCH /orders/{order}/status", body: { status: cancelled, role: manager }, expect: 200 }
+    - { request: "PATCH /orders/{order}/status", body: { status: cooking, role: kitchen }, expect: 409 }
+    - { request: "PATCH /orders/{order}/status", body: { status: cancelled, role: manager }, expect: 409 }
+
+  courier unavailable:
+    # 13:13:13 makes the pickup fail (see didntask.yml); the order must stay in cooking
+    - { request: POST /orders, body: { deliverAt: "2030-01-09T13:13:13.000Z", distanceKm: 2, items: [{ sku: reed-bowl, quantity: 2 }] }, expect: 201, save: { order: id } }
+    - { request: "PATCH /orders/{order}/status", body: { status: cooking, role: kitchen }, expect: 200 }
+    - { request: "PATCH /orders/{order}/status", body: { status: ready, role: kitchen }, expect: 502 }
+    - { request: "PATCH /orders/{order}/status", body: { status: delivered, role: courier }, expect: 409 }
+    # a second try is allowed, so it is 502 again and not "Update in progress"
+    - { request: "PATCH /orders/{order}/status", body: { status: ready, role: kitchen }, expect: 502 }
+
+  bad status updates:
+    - { request: POST /orders, body: { deliverAt: "2030-01-09T14:00:00.000Z", distanceKm: 2, items: [{ sku: reed-bowl, quantity: 1 }] }, expect: 201, save: { order: id } }
+    - { request: "PATCH /orders/{order}/status", expect: 400 }
+    - { request: "PATCH /orders/{order}/status", body: [], expect: 400 }
+    - { request: "PATCH /orders/{order}/status", body: {}, expect: 409 }
+    - { request: "PATCH /orders/{order}/status", body: { status: 1, role: kitchen }, expect: 409 }
+    - { request: "PATCH /orders/{order}/status", body: { status: burnt, role: kitchen }, expect: 409 }
+    - { request: "PATCH /orders/{order}/status", body: { status: toString, role: kitchen }, expect: 409 }
+    - { request: PATCH /orders/9999/status, body: { status: cooking, role: kitchen }, expect: 404 }
+    # the order is looked up before the body is read
+    - { request: PATCH /orders/9999/status, body: [], expect: 404 }
+
+  ready order:
+    # left in ready so that every status appears in the lists below
+    - { request: POST /orders, body: { deliverAt: "2030-01-09T15:00:00.000Z", distanceKm: 4, items: [{ sku: cloud-tart, quantity: 3 }] }, expect: 201, save: { order: id } }
+    - { request: "PATCH /orders/{order}/status", body: { status: cooking, role: kitchen }, expect: 200 }
+    - { request: "PATCH /orders/{order}/status", body: { status: ready, role: kitchen }, expect: 200 }
+
+  order lists:
+    # newest first; keep this scenario last so it shows the result of all the others
+    - { request: GET /orders, expect: 200 }
+    - { request: "GET /orders?status=", expect: 200 }
+    - { request: "GET /orders?status=placed", expect: 200 }
+    - { request: "GET /orders?status=cooking", expect: 200 }
+    - { request: "GET /orders?status=ready", expect: 200 }
+    - { request: "GET /orders?status=delivered", expect: 200 }
+    - { request: "GET /orders?status=cancelled", expect: 200 }
+    - { request: "GET /orders?status=burnt", expect: 200 }
+    - { request: GET /menu, expect: 200 }

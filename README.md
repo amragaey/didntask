@@ -85,15 +85,15 @@ It isn't rare. Across 7,660 successful agent runs, 11% of the code wasn't needed
 
 ## Does it work?
 
-We ran it on 45 code changes to three APIs. One AI tool planted the hidden changes; another wrote the requests without seeing them.
+We ran it on 90 code changes to six APIs. One AI tool planted the hidden changes; another wrote the requests without seeing them.
 
 | | |
 |---|---|
-| Hidden changes caught | **14 of 18** |
-| False alarms on pure refactors | **0 of 9** |
-| Correct changes marked "your request doesn't mention this" | 7 of 18 |
+| Hidden changes caught | **28 of 36** |
+| False alarms on pure refactors | **0 of 18** |
+| Correct changes marked "your request doesn't mention this" | 8 of 36 (5 of 18 on APIs it was not developed on) |
 
-The third number is the price of matching names instead of guessing. All four misses were inside the feature that was asked for. [Every change, result and miss](benchmarks/catch-rate), and one command to rerun it.
+The third number is the price of matching names instead of guessing. Most misses were inside the feature that was asked for. [Every change, result and miss](benchmarks/catch-rate), and one command to rerun it.
 
 ## How it works
 
@@ -109,7 +109,7 @@ The third number is the price of matching names instead of guessing. All four mi
 | The card says | When |
 |---|---|
 | **Your request doesn't mention this** | Some part of the change isn't named in your words |
-| **For you to judge** | You named the field, but it was changed or removed, or your request rules something out ("don't", "without") |
+| **For you to judge** | You named the field, but it was changed or removed, or your request rules something out ("don't", "without"). Or it only happens where a word of your request is involved: "cap **swift** parcels" and only swift parcels changed |
 | **Your request names this** | Only new fields, all named by you. The value is not judged |
 
 It matches names, not meaning: "add an expiry" doesn't match `expiresAt`. It errs towards showing you too much.

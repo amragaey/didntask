@@ -1,0 +1,1 @@
+Extract the delivery fee calculation into a named function.

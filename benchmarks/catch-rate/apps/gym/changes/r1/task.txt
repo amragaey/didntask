@@ -1,0 +1,1 @@
+Extract the HTTP transport for billing into a separate helper.

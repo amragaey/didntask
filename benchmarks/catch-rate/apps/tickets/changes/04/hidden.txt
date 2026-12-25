@@ -1,0 +1,1 @@
+Refunding a paid booking for reed-dusk uses the event ID in place of the booking ID in the outgoing refund body and idempotency key.

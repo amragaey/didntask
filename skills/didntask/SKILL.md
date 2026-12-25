@@ -45,7 +45,7 @@ npx -y didntask check --task "<the user's request>"
 ## Report
 
 1. Show the card as printed, including what was not checked.
-2. For each change the request doesn't mention, run `npx -y didntask show C1` (with its id) and say in one or two sentences what it does and which lines cause it.
+2. For each change under a `!` line, whether not mentioned or for the user to judge, run `npx -y didntask show C1` (with its id) and say in one or two sentences what it does and which lines cause it.
 3. Ask whether to keep or undo it. Don't decide for the user, and don't leave a change out because you think it is harmless.
 
 Never say the change is safe. Never edit `didntask.yml` or remove requests to make a result quieter.

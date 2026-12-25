@@ -1,0 +1,1 @@
+Move the HTTP JSON response writing into a helper shared by success and error responses.

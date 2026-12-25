@@ -1,0 +1,1 @@
+When a manager retries a refund for an already refunded booking, return the stored booking with HTTP 200 without contacting payments again.

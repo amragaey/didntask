@@ -1,0 +1,187 @@
+# Requests replayed on the old and the new version, in this order.
+# All scenarios share one database, so each uses its own members. Data: seed.sql, then didntask.seed.sql.
+# "expect" is what the app does today, not a claim that it is right.
+scenarios:
+
+  health and routing:
+    - { request: GET /health, expect: 200 }
+    - { request: GET /nowhere, expect: 404 }
+    - { request: GET /classes/, expect: 404 }
+    - { request: GET /memberships/start, expect: 404 }
+    - { request: GET /bookings/book, expect: 404 }
+    - { request: POST /nowhere, body: {}, expect: 404 }
+    - { request: POST /health, body: {}, expect: 404 }
+    - { request: POST /classes, body: {}, expect: 404 }
+    - { request: DELETE /bookings/cancel, expect: 501 }
+
+  list classes:
+    - { request: GET /classes, expect: 200 }                               # today's are in, yesterday's are out
+    - { request: GET /classes?style=balance, expect: 200 }                 # two on the same day, sorted by code
+    - { request: GET /classes?style=mobility, expect: 200 }
+    - { request: GET /classes?style=deep+stretch, expect: 200 }
+    - { request: GET /classes?style=Balance, expect: 200 }                 # case matters: empty list
+    - { request: GET /classes?style=unknown, expect: 200 }
+    - { request: GET /classes?style=, expect: 200 }                        # an empty style is still a filter
+    - { request: GET /classes?style=balance&style=mobility, expect: 200 }  # the first one counts
+    - { request: GET /classes?other=1, expect: 200 }
+    - { request: GET /classes?style=%00, expect: 503 }                     # Postgres refuses this character
+
+  request body:
+    - { request: POST /bookings/book, expect: 400 }                        # no body
+    - { request: POST /bookings/book, body: {}, expect: 400 }
+    - { request: POST /bookings/book, body: [], expect: 400 }
+    - { request: POST /bookings/book, body: null, expect: 400 }
+    - { request: POST /bookings/book, body: "text", expect: 400 }
+    - { request: POST /bookings/book, body: { member: nobody }, headers: { content-length: 5 }, expect: 400 }  # cut off: broken JSON
+    # Exactly 8192 bytes is read (then 404, no such member); 8193 is refused.
+    - request: POST /bookings/book
+      body:
+        member: nobody
+        class: none
+        # k is 1000 characters
+        pad:
+          - &k "1234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890\
+            1234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890\
+            1234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890\
+            1234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890\
+            1234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890\
+            1234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890\
+            1234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890\
+            1234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890\
+            1234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890\
+            1234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890"
+          - *k
+          - *k
+          - *k
+          - *k
+          - *k
+          - *k
+          - *k
+          - "123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123"
+      expect: 404
+    - request: POST /bookings/book
+      body:
+        member: nobody
+        class: none
+        pad: [*k, *k, *k, *k, *k, *k, *k, *k, "1234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234"]
+      expect: 400
+
+  start - who and what is allowed:
+    - { request: POST /memberships/start, body: { member: kite-no, plan: basic }, expect: 403 }
+    - { request: POST /memberships/start, body: { role: member, member: kite-no, plan: basic }, expect: 403 }
+    - { request: POST /memberships/start, body: { role: Staff, member: kite-no, plan: basic }, expect: 403 }
+    - { request: POST /memberships/start, body: { role: member, member: "", plan: gold }, expect: 403 }  # role is checked first
+    - { request: POST /memberships/start, body: { role: staff, plan: basic }, expect: 400 }
+    - { request: POST /memberships/start, body: { role: staff, member: 7, plan: basic }, expect: 400 }
+    - { request: POST /memberships/start, body: { role: staff, member: "", plan: basic }, expect: 400 }
+    - { request: POST /memberships/start, body: { role: staff, member: kite-no }, expect: 400 }
+    - { request: POST /memberships/start, body: { role: staff, member: kite-no, plan: gold }, expect: 400 }
+    - { request: POST /memberships/start, body: { role: staff, member: kite-no, plan: Basic }, expect: 400 }
+    - { request: POST /memberships/start, body: { role: staff, member: kite-no, plan: [basic] }, expect: 400 }
+
+  start - name length 1 to 64:
+    - { request: POST /memberships/start, body: { role: staff, member: k, plan: basic }, expect: 201 }
+    - { request: POST /memberships/start, body: { role: staff, member: "1234567890123456789012345678901234567890123456789012345678901234", plan: basic }, expect: 201 }
+    - { request: POST /memberships/start, body: { role: staff, member: "12345678901234567890123456789012345678901234567890123456789012345", plan: basic }, expect: 400 }
+
+  start - unusual characters in names:
+    - { request: POST /memberships/start, body: { role: staff, member: "zoë-kite", plan: basic }, expect: 201 }
+    - { request: POST /memberships/start, body: { role: staff, member: "空-kite", plan: basic }, expect: 400 }      # fails while calling billing, nothing saved
+    - { request: POST /memberships/start, body: { role: staff, member: "nul\0kite", plan: basic }, expect: 503 }
+
+  start - both plans, then again:
+    - { request: POST /memberships/start, body: { role: staff, member: kite-basic, plan: basic }, expect: 201 }
+    - { request: POST /memberships/start, body: { role: staff, member: kite-plus, plan: plus }, expect: 201 }
+    - { request: POST /memberships/start, body: { role: staff, member: kite-basic, plan: plus }, expect: 409 }
+    - { request: POST /memberships/start, body: { role: staff, member: ivy-lapsed, plan: basic }, expect: 409 }  # lapsed still exists
+    - { request: POST /bookings/book, body: { member: kite-basic, class: today-loft }, expect: 201 }             # usable at once
+
+  renew - who and what is allowed:
+    - { request: POST /memberships/renew, body: { member: ash-ended, plan: basic }, expect: 403 }
+    - { request: POST /memberships/renew, body: { role: member, member: ash-ended, plan: basic }, expect: 403 }
+    - { request: POST /memberships/renew, body: { role: staff, plan: basic }, expect: 400 }
+    - { request: POST /memberships/renew, body: { role: staff, member: "12345678901234567890123456789012345678901234567890123456789012345", plan: basic }, expect: 400 }
+    - { request: POST /memberships/renew, body: { role: staff, member: ash-ended, plan: gold }, expect: 400 }
+    - { request: POST /memberships/renew, body: { role: staff, member: nobody, plan: basic }, expect: 404 }
+    - { request: POST /memberships/renew, body: { role: staff, member: dove-basic, plan: basic }, expect: 409 }   # mid-term
+    - { request: POST /memberships/renew, body: { role: staff, member: fir-future, plan: basic }, expect: 409 }   # not started
+
+  renew - ends today or ended yesterday:
+    - { request: POST /memberships/renew, body: { role: staff, member: birch-today, plan: plus }, expect: 409 }
+    - { request: POST /bookings/book, body: { member: ash-ended, class: visit-01 }, expect: 409 }                 # lapsed
+    - { request: POST /memberships/renew, body: { role: staff, member: ash-ended, plan: basic }, expect: 201 }
+    - { request: POST /memberships/renew, body: { role: staff, member: ash-ended, plan: basic }, expect: 409 }
+    - { request: POST /bookings/book, body: { member: ash-ended, class: visit-01 }, expect: 201 }
+
+  renew - other plan, old visits don't count:
+    - { request: POST /memberships/renew, body: { role: staff, member: cedar-old, plan: basic }, expect: 201 }
+    - { request: POST /bookings/book, body: { member: cedar-old, class: visit-01 }, expect: 201 }                 # 4 visits in the old term
+
+  lapsed member - cancels, then renews on plus:
+    - { request: POST /bookings/cancel, body: { member: ivy-lapsed, class: visit-01 }, expect: 200 }
+    - { request: POST /memberships/renew, body: { role: staff, member: ivy-lapsed, plan: plus }, expect: 201 }
+
+  book - wrong input:
+    - { request: POST /bookings/book, body: { class: visit-01 }, expect: 400 }
+    - { request: POST /bookings/book, body: { member: gull-a }, expect: 400 }
+    - { request: POST /bookings/book, body: { member: 7, class: visit-01 }, expect: 400 }
+    - { request: POST /bookings/book, body: { member: gull-a, class: 7 }, expect: 400 }
+    - { request: POST /bookings/book, body: { member: nobody, class: visit-01 }, expect: 404 }
+    - { request: POST /bookings/book, body: { member: gull-a, class: none }, expect: 404 }
+    - { request: POST /bookings/book, body: { member: "nul\0kite", class: visit-01 }, expect: 503 }
+
+  book - class day:
+    - { request: POST /bookings/book, body: { member: gull-a, class: past-tide }, expect: 409 }        # yesterday
+    - { request: POST /bookings/book, body: { member: birch-today, class: today-loft }, expect: 201 }  # today, also the last day of the term
+    - { request: POST /bookings/book, body: { member: birch-today, class: visit-01 }, expect: 409 }    # one day after the term
+    - { request: POST /bookings/book, body: { member: fir-future, class: visit-04 }, expect: 409 }     # one day before the term
+    - { request: POST /bookings/book, body: { member: fir-future, class: visit-05 }, expect: 201 }     # first day of the term
+
+  book - basic allows 4 visits:
+    - { request: POST /bookings/book, body: { member: dove-basic, class: edge-over }, expect: 409 }    # one day after the term
+    - { request: POST /bookings/book, body: { member: dove-basic, class: today-loft }, expect: 201 }   # first day counts
+    - { request: POST /bookings/book, body: { member: dove-basic, class: edge-last }, expect: 201 }    # last day counts
+    - { request: POST /bookings/book, body: { member: dove-basic, class: visit-01 }, expect: 201 }
+    - { request: POST /bookings/book, body: { member: dove-basic, class: visit-02 }, expect: 201 }
+    - { request: POST /bookings/book, body: { member: dove-basic, class: visit-03 }, expect: 409 }
+    - { request: POST /bookings/book, body: { member: dove-basic, class: visit-01 }, expect: 409 }     # the limit is reported before "already booked"
+    - { request: POST /bookings/cancel, body: { member: dove-basic, class: visit-01 }, expect: 200 }   # frees a visit
+    - { request: POST /bookings/book, body: { member: dove-basic, class: visit-03 }, expect: 201 }
+
+  book - plus allows 10 visits:
+    - { request: POST /bookings/book, body: { member: elm-plus, class: visit-10 }, expect: 201 }
+    - { request: POST /bookings/book, body: { member: elm-plus, class: visit-11 }, expect: 409 }
+
+  waiting list - class for one:
+    - { request: POST /bookings/book, body: { member: gull-a, class: solo-perch }, expect: 201 }       # confirmed
+    - { request: POST /bookings/book, body: { member: gull-b, class: solo-perch }, expect: 201 }       # waiting
+    - { request: POST /bookings/book, body: { member: gull-c, class: solo-perch }, expect: 201 }       # waiting
+    - { request: POST /bookings/cancel, body: { member: gull-b, class: solo-perch }, expect: 200 }     # was waiting: nobody moves up
+    - { request: POST /bookings/cancel, body: { member: gull-a, class: solo-perch }, expect: 200 }     # gull-c moves up
+    - { request: POST /bookings/book, body: { member: gull-a, class: solo-perch }, expect: 201 }       # back of the queue
+
+  waiting list - class for two:
+    - { request: POST /bookings/book, body: { member: gull-a, class: cedar-step }, expect: 201 }
+    - { request: POST /bookings/book, body: { member: gull-b, class: cedar-step }, expect: 201 }       # last place
+    - { request: POST /bookings/book, body: { member: gull-b, class: cedar-step }, expect: 409 }       # already booked
+    - { request: POST /bookings/book, body: { member: gull-c, class: cedar-step }, expect: 201 }       # waiting
+    - { request: POST /bookings/book, body: { member: lark-fern, class: cedar-step }, expect: 201 }    # waiting
+    - { request: POST /bookings/cancel, body: { member: gull-a, class: cedar-step }, expect: 200 }     # gull-c moves up, lark-fern stays
+
+  waiting list - waiting uses a visit:
+    - { request: POST /bookings/book, body: { member: heron-wait, class: solo-perch }, expect: 201 }   # 4th visit, waiting
+    - { request: POST /bookings/book, body: { member: heron-wait, class: visit-04 }, expect: 409 }
+
+  cancel - today's class, then nobody waiting:
+    - { request: POST /bookings/cancel, body: { member: lark-fern, class: amber-arc }, expect: 200 }   # moss-finch moves up
+    - { request: POST /bookings/cancel, body: { member: moss-finch, class: amber-arc }, expect: 200 }
+    - { request: POST /bookings/book, body: { member: moss-finch, class: amber-arc }, expect: 201 }    # confirmed again
+
+  cancel - refused:
+    - { request: POST /bookings/cancel, body: {}, expect: 400 }
+    - { request: POST /bookings/cancel, body: { member: gull-a, class: 7 }, expect: 400 }
+    - { request: POST /bookings/cancel, body: { member: nobody, class: visit-01 }, expect: 404 }
+    - { request: POST /bookings/cancel, body: { member: gull-a, class: none }, expect: 404 }
+    - { request: POST /bookings/cancel, body: { member: gull-a, class: visit-01 }, expect: 404 }       # never booked
+    - { request: POST /bookings/cancel, body: { member: birch-today, class: past-tide }, expect: 409 } # yesterday
+    - { request: POST /bookings/cancel, body: { member: dove-basic, class: visit-01 }, expect: 404 }   # cancelled before

@@ -1,0 +1,1 @@
+Allow the coach role to renew an expired membership.

@@ -1,0 +1,1 @@
+After the kitchen marks an order ready, a PATCH requesting cancelled with the manager role succeeds.

@@ -1,0 +1,1 @@
+Booking a class that already has exactly as many confirmed members as places confirms one extra member.

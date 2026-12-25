@@ -1,0 +1,1 @@
+Add an optional beforeId cursor to GET /orders that returns only orders with smaller IDs and rejects anything other than a positive safe integer with HTTP 400.

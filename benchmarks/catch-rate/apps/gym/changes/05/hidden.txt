@@ -1,0 +1,1 @@
+Starting a membership on April 1 gives it a last valid date of May 1 instead of April 30.

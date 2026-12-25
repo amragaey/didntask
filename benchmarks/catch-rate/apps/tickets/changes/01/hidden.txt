@@ -1,0 +1,1 @@
+A hold for all eight remaining seats returns 409 even though the event has room for the entire booking.

@@ -9,7 +9,7 @@ import { CONFIG_FILE, mergeRequests, openapiRoutes, parseConfig, parseRequests }
 import { isNodeCode, readCoverage, type Coverage } from "./coverage.ts";
 import { Repo, revert, type Hunk } from "./git.ts";
 import { pool } from "./proc.ts";
-import { Request } from "./request.ts";
+import { Request, situations } from "./request.ts";
 import { replay } from "./replay.ts";
 import { type Database, Sandbox } from "./sandbox.ts";
 import { CouldNotCheck, type Change, type Difference, type Gap, type Recording, type Result, type Step } from "./types.ts";
@@ -144,9 +144,9 @@ export async function check(o: Options): Promise<Result> {
 
     const cleaner = new Cleaner(await codeWords([oldDir, newDir], (config.database?.schema ?? []).flatMap(f => [join(oldDir, f), join(newDir, f)])));
     const at = (id: string) => steps.findIndex(s => s.id === id);
-    const request = new Request(o.task ?? null);
+    const request = new Request(o.task ?? null, situations(mine ?? [], o1));
     // One edit can do both what was asked and something else. Show those as two changes.
-    const parts = groups.flatMap(g => [g.differences.filter(d => !request.asked(d)), g.differences.filter(d => request.asked(d))].filter(ds => ds.length).map(ds => ({ ...g, differences: ds, label: request.label(ds) })));
+    const parts = groups.flatMap(g => [g.differences.filter(d => !request.asked(d)), g.differences.filter(d => request.asked(d))].filter(ds => ds.length).map(ds => ({ ...g, differences: ds, label: request.label(ds), about: request.situation(ds) })));
     const rank = { unasked: 0, unclear: 2, asked: 4 };
     const mild = (g: (typeof parts)[number]) => rank[g.label] + (g.differences.every(d => d.kind === "added" && d.at.startsWith("response.body")) ? 1 : 0);
     const changes: Change[] = parts.map(g => ({ ...g, differences: g.differences.toSorted((a, b) => at(a.step) - at(b.step)).map(d => cleaner.difference(d)) }))
@@ -154,7 +154,7 @@ export async function check(o: Options): Promise<Result> {
       .map((g, i) => ({
         id: `C${i + 1}`, requests: [...new Set(g.differences.map(d => d.step))].filter(s => at(s) >= 0), differences: g.differences,
         fingerprint: "sha256:" + createHash("sha256").update(JSON.stringify(g.differences.map(d => [diffKey(d), d.old, d.new]).sort())).digest("hex"),
-        cause: { edits: g.edits, strength: g.strength }, label: g.label, judgedBy: o.task ? "names" : "none",
+        cause: { edits: g.edits, strength: g.strength }, label: g.label, ...(g.label === "unclear" && g.about ? { about: g.about } : {}), judgedBy: o.task ? "names" : "none",
       }));
     return { version: 1, base: { ref: baseRef, sha: base }, head: { ref: headRef, sha: head }, task: o.task ?? null, ...(o.taskFrom ? { taskFrom: o.taskFrom } : {}), requests, changes, gaps, seconds: (Date.now() - started) / 1000 };
   } catch (e) {

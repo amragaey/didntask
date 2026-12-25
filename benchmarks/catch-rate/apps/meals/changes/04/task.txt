@@ -1,0 +1,1 @@
+Allow a manager to cancel an order while it is cooking.

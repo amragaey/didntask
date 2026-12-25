@@ -62,6 +62,7 @@ export function card(r: Result, style: Style): string {
     const e = effects(c), n = c.requests.length;
     row(`${c.id}  ${n ? plural(n, "request") : "outside requests"}`, p.bold(e[0]!.text), c.label === "unasked" ? p.hot : c.label === "asked" ? p.ok : p.warn);
     if (c.label === "asked") under(p.dim("your request names this; the value was not judged"));
+    if (c.about) under(p.dim(`only where "${plain(c.about)}" is involved, which your request names`));
     for (const x of e.slice(1, 3)) under(`also: ${x.text}`);
     if (e.length > 3) under(p.dim(`+${e.length - 3} more effects: didntask show ${c.id}`));
     under(p.dim(c.cause.strength === "proven" ? `cause: ${short(c.cause.edits.join(", "), 90)}  [proven]` : "cause: unknown"));

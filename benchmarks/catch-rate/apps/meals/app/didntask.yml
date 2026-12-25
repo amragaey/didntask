@@ -1,0 +1,27 @@
+# How didntask runs this app. Orders live in memory, so there is no database.
+app:
+  dockerfile: Dockerfile
+  port: 3000
+  health: /health
+  env:
+    # Code loaded before server.cjs, only during didntask checks. It does two things:
+    # 1. Stops the clock at 2030-01-07T12:00:00.000Z. Orders must be 15 minutes to
+    #    7 days ahead, so without this the dates in the requests would expire.
+    # 2. Sends the pickup for any order due at 13:13:13 to /pickups-down, which fails.
+    #    A stand-in route has only one answer, and we need to see both.
+    # Spaces are written %20 and question marks %3F.
+    NODE_OPTIONS: "--import=data:text/javascript,\
+      const%20now=Date.parse('2030-01-07T12:00:00.000Z');\
+      globalThis.Date=class%20extends%20Date{\
+      constructor(...a){a.length%3Fsuper(...a):super(now)}\
+      static%20now(){return%20now}};\
+      const%20realFetch=fetch;\
+      globalThis.fetch=(url,options)=>realFetch(\
+      String(options%3F.body).includes('T13:13:13.000Z')%3Fnew%20URL('/pickups-down',url):url,options);"
+
+services:
+  COURIER_URL:
+    POST /pickups: { status: 200, body: { ok: true } }
+    POST /pickups-down: { status: 503, body: { ok: false } }
+
+requests: didntask.requests.yml

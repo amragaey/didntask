@@ -1,0 +1,1 @@
+Add an optional positive integer min_capacity filter to GET /classes that includes classes with at least that many places and returns 400 for an invalid value.

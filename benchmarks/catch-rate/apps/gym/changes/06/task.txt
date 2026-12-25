@@ -1,0 +1,1 @@
+Return HTTP 202 when a new booking joins the waiting list and keep HTTP 201 for confirmed bookings.
