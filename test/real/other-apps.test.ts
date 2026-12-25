@@ -51,3 +51,18 @@ http.createServer(async (q, r) => {
   assert.ok(r.gaps.some(g => g.text.startsWith("api.example.com")));
   assert.ok(!JSON.stringify(r).includes("reached\""));
 });
+test("a time in whole seconds is not a change, and doesn't hide the causes", async () => {
+  const js = (a: number, b: number) => `const http = require("node:http");
+const a = ${a};
+
+
+const b = ${b};
+http.createServer((_, res) => res.end(JSON.stringify({ a, b, expires: new Date(Math.floor(Date.now() / 1000) * 1000 + 6048e5).toISOString() }))).listen(3000);
+`;
+  const r = await versions({
+    Dockerfile: 'FROM node:24-alpine\nCOPY app.js /app.js\nCMD ["node", "/app.js"]\n', "app.js": js(1, 1),
+    "didntask.yml": "app: { port: 3000 }\n", "didntask.requests.yml": "scenarios: { one: [GET /] }\n",
+  }, { "app.js": js(2, 2) });
+  assert.deepEqual(texts(r), [["a: 1 -> 2"], ["b: 1 -> 2"]]);
+  assert.deepEqual(r.changes.map(c => c.cause.edits), [["app.js:2"], ["app.js:5"]]);
+});

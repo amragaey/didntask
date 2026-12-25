@@ -228,6 +228,12 @@ export class App {
       await sleep(20);
     }
   }
+  /** Where every ID counter stands. With `to`, first moves the ones below it up to it. */
+  async counters(to = 0): Promise<string> {
+    if (!this.p.reader) return "";
+    if (to) await this.p.reader.query("SELECT setval(format('%I.%I',schemaname,sequencename)::regclass,$1::bigint) FROM pg_sequences WHERE increment_by>0 AND coalesce(last_value,0)<$1::bigint AND max_value>$1::bigint*2", [to]);
+    return JSON.stringify((await this.p.reader.query("SELECT schemaname||'.'||sequencename s, last_value v FROM pg_sequences ORDER BY 1")).rows);
+  }
   async tables(): Promise<string[]> { return this.p.reader ? (await this.p.reader.query("SELECT oid::regclass::text t FROM pg_class WHERE relkind='r' AND relreplident<>'f' AND relnamespace NOT IN ('pg_catalog'::regnamespace,'information_schema'::regnamespace,'pg_toast'::regnamespace)")).rows.map(r => r.t) : []; }
 
   /** Copies Node's coverage files and the scripts they mention. Null when there is nothing to copy. */

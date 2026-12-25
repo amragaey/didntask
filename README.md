@@ -81,7 +81,9 @@ These two lines came with the currency field. Would you have caught them in revi
 
 There are no dollars in that table, so every dollar refund over $500 is now approved and paid at once.
 
-It isn't rare. Across 7,660 successful agent runs, 11% of the code wasn't needed for the task, and **89% of that extra code changed how the program behaves** ([paper](https://arxiv.org/abs/2611.34875)). Developers' own patches were about as bad. The cat judges everyone.
+It isn't rare. In 6,728 successful agent runs on real Python projects, 11% of the code changes weren't needed for the task, and **89% of those changed how the program behaves** ([paper](https://arxiv.org/abs/2611.34875)). Developers' own patches were about as bad. The cat judges everyone.
+
+didntask covers the part you can see through an API: responses, saved data and outgoing calls. The paper didn't test didntask; [our own numbers](#does-it-work) are below.
 
 ## Does it work?
 

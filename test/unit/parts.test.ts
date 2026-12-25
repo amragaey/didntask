@@ -2,14 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { card, exitCode, plain } from "../../src/card.ts";
 import { findCauses } from "../../src/cause.ts";
-import { sameRoute } from "../../src/check.ts";
+import { isTest, sameRoute } from "../../src/check.ts";
 import { Cleaner } from "../../src/clean.ts";
 import { mergeRequests, openapiRoutes, parseConfig, parseRequests } from "../../src/config.ts";
 import { unrun } from "../../src/coverage.ts";
 import { parseChange } from "../../src/decoding.ts";
 import type { Hunk } from "../../src/git.ts";
-import { fill } from "../../src/replay.ts";
-import type { Difference, Result } from "../../src/types.ts";
+import { fill, sameShape } from "../../src/replay.ts";
+import type { Difference, Json, Recording, Result } from "../../src/types.ts";
 
 test("decoding: quotes, nulls, json, arrays, odd names and updates", () => {
   assert.deepEqual(parseChange(`table public.orders: INSERT: id[integer]:1 note[text]:'it''s [x]: ok' gone[text]:null data[jsonb]:'{"a": 1}' tags[text[]]:'{a,b}' ok[boolean]:true "Odd ""N"[numeric]:1.50 big[bigint]:9007199254740993`),
@@ -65,6 +65,18 @@ test("causes: edits that only work together are tried together, even if that rev
   const g = await findCauses([status, z], [hunk(1), hunk(5), hunk(9)], async hs => (hs.length === 2 ? [z, revealed] : hs[0]!.newStart === 9 ? [status] : [broken, z]), all);
   assert.deepEqual(g.map(q => q.edits).sort(), [["a.ts:1", "a.ts:5"], ["a.ts:9"]]);
 });
+test("causes: a rule guarded in two places is found by undoing both", async () => {
+  const link = d("s/1", "response.status"), invite = d("s/2", "response.status"), other = d("s/3", "response.body.x"), broken = d("s/4", "outcome");
+  const answer = (on: number[]): Difference[] => [...(on.includes(1) ? [] : [link]), ...(on.includes(1) && on.includes(5) ? [] : [invite]), ...(on.includes(20) ? [] : [other]), ...(on.includes(9) ? [broken] : [])];
+  const g = await findCauses([link, invite, other], [hunk(1), hunk(5), hunk(9), hunk(13), hunk(20)], async hs => answer(hs.map(h => h.newStart)), all);
+  assert.deepEqual(g.map(q => [q.edits, q.differences.length, q.strength]), [[["a.ts:1", "a.ts:5"], 2, "proven"], [["a.ts:20"], 1, "proven"]]);
+});
+test("causes: undoing a guarded rule may show another found change, but not break a request", async () => {
+  const link = d("s/1", "response.body.link"), invite = d("s/2", "response.status"), expiry = d("s/3", "response.body.expires"), again = d("s/4", "response.body.expires"), broken = d("s/2", "outcome");
+  const answer = (on: number[]): Difference[] => [...(on.includes(1) ? [] : [link]), ...(on.includes(1) && on.includes(5) ? [] : [invite]), ...(on.includes(20) ? [] : [expiry]), ...(on.includes(5) && !on.includes(20) ? [again] : []), ...(on.includes(5) && !on.includes(1) ? [broken] : [])];
+  const g = await findCauses([link, invite, expiry], [hunk(20), hunk(1), hunk(5), hunk(9)], async hs => answer(hs.map(h => h.newStart)), all);
+  assert.deepEqual(g.map(q => [q.edits, q.differences.length]), [[["a.ts:20"], 1], [["a.ts:1", "a.ts:5"], 2]]);
+});
 test("causes: when nothing can be put back, the cause stays unknown and nothing is dropped", async () => {
   const x = d("s/1", "response.body.x"), y = d("s/2", "response.body.y");
   for (const answer of ["failed", "no time"] as const) {
@@ -86,3 +98,12 @@ test("card: failed replays are never a clean result", () => {
   assert.match(card(r, { color: false }), /MOSTLY NOT CHECKED: 0 of 1/);
 });
 test("recorded text can't control the terminal", () => { assert.equal(plain("a\u001b[2Jb\nc\u202e"), "a[2Jb c"); });
+test("Python and Go tests are not app code", () => {
+  assert.deepEqual(["app/test_orders.py", "app/tests_orders.py", "app/orders_test.go", "app/conftest.py", "app/latest_orders.py", "app/testing.py"].map(isTest), [true, true, true, true, false, false]);
+});
+test("runs have the same shape when only values differ, not when a request finds nothing", () => {
+  const run = (status: number, body: Json) => ({ steps: [{ outcome: "completed", status, body, writes: [] }] }) as unknown as Recording;
+  assert.equal(sameShape(run(200, { id: 3, tags: ["a"] }), run(200, { id: 1000003, tags: ["b"] })), true);
+  assert.equal(sameShape(run(200, { id: 3 }), run(404, { id: 3 })), false);
+  assert.equal(sameShape(run(200, [{ id: 3 }]), run(200, [])), false);
+});

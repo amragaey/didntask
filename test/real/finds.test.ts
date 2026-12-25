@@ -38,3 +38,7 @@ test("an extra field on the same line as the requested one is shown on its own",
   assert.ok(texts(r)[0]!.every(t => t.includes("internalOrder")) && texts(r)[1]!.every(t => t.includes("currency")));
   assert.equal(exitCode(r), 1);
 });
+test("one extra row doesn't make later scenarios look changed", async () => {
+  const r = await compare("refactor", dir => swap(dir, app, "if (!r) return [409,", "if (!r) await db.query(\"INSERT INTO audit_log(action,at) VALUES ('refused',now())\");\n  if (!r) return [409,"));
+  assert.deepEqual([...new Set(r.changes.flatMap(c => c.differences).map(d => d.step))], ["small refund/3"]);
+});
