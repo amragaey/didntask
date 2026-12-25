@@ -70,6 +70,10 @@ test("a word inside a long text doesn't name a case", () => {
   const texts = situations([ask("a", { note: "Mark every finding you can explain" }), ask("b", { note: "ok" }), ask("c", {})], { steps: [] } as unknown as Recording);
   assert.equal(new Request("Fix audit findings", texts).situation(refused("a")), null);
 });
+test("a long description has too many words for one of them to excuse a change", () => {
+  const more = "alpha bravo charlie delta echoes foxtrot golfing hotel india juliet kilos limas mikes november oscar papas quebec romeo sierra tango";
+  assert.deepEqual(inCase(`Cap swift parcels. ${more}`, refused("a", "b")), ["unasked", null]);
+});
 test("a matching situation never makes a change asked for", () => {
   assert.equal(inCase("Cap swift parcels", [{ ...d("response.body.discount"), step: "a" }])[0], "unclear");
 });

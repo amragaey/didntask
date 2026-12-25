@@ -21,6 +21,7 @@ const alike = (a: string, b: string) => {
   return n >= 5 && Math.max(a.length, b.length) - n <= 3;
 };
 
+const MAX_TOPICS = 20;
 export interface Situation { words: Set<string>; reads: boolean }
 /** "swift" or "paid delivery" says which case it is. A sentence holds too many words to say anything. */
 const values = (v: Json | undefined): string[] => (typeof v === "string" || typeof v === "number" ? [String(v)].filter(x => x.trim().split(/\s+/).length <= 3) : typeof v === "object" && v !== null ? Object.values(v).flatMap(values) : []);
@@ -48,6 +49,8 @@ export class Request {
   private situations: Map<string, Situation>;
   constructor(task: string | null, situations: Map<string, Situation> = new Map()) {
     this.situations = situations; this.topics = [...new Set(words((task ?? "").replace(LEAVE, " ")))].filter(w => w.length >= 4 && !STOP.has(w));
+    // In a long description some word always fits by accident, so none of them count.
+    if (this.topics.length > MAX_TOPICS) this.topics = [];
     this.said = task ? new Set(words(task)) : null; this.negated = NEGATION.test(task ?? "");
   }
 

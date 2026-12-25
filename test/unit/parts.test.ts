@@ -71,6 +71,12 @@ test("causes: a rule guarded in two places is found by undoing both", async () =
   const g = await findCauses([link, invite, other], [hunk(1), hunk(5), hunk(9), hunk(13), hunk(20)], async hs => answer(hs.map(h => h.newStart)), all);
   assert.deepEqual(g.map(q => [q.edits, q.differences.length, q.strength]), [[["a.ts:1", "a.ts:5"], 2, "proven"], [["a.ts:20"], 1, "proven"]]);
 });
+test("causes: undoing a guarded rule may show another found change, but not break a request", async () => {
+  const link = d("s/1", "response.body.link"), invite = d("s/2", "response.status"), expiry = d("s/3", "response.body.expires"), again = d("s/4", "response.body.expires"), broken = d("s/2", "outcome");
+  const answer = (on: number[]): Difference[] => [...(on.includes(1) ? [] : [link]), ...(on.includes(1) && on.includes(5) ? [] : [invite]), ...(on.includes(20) ? [] : [expiry]), ...(on.includes(5) && !on.includes(20) ? [again] : []), ...(on.includes(5) && !on.includes(1) ? [broken] : [])];
+  const g = await findCauses([link, invite, expiry], [hunk(20), hunk(1), hunk(5), hunk(9)], async hs => answer(hs.map(h => h.newStart)), all);
+  assert.deepEqual(g.map(q => [q.edits, q.differences.length]), [[["a.ts:20"], 1], [["a.ts:1", "a.ts:5"], 2]]);
+});
 test("causes: when nothing can be put back, the cause stays unknown and nothing is dropped", async () => {
   const x = d("s/1", "response.body.x"), y = d("s/2", "response.body.y");
   for (const answer of ["failed", "no time"] as const) {
