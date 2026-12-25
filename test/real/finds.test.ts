@@ -30,7 +30,7 @@ test("a database column and a write that no response shows are found", async () 
   const all = texts(r).flat().join("\n");
   assert.match(all, /database column refunds\.note: added/);
   assert.match(all, /saved audit_log\.action/);
-  assert.ok(!r.changes.some(c => c.differences.some(d => d.at.startsWith("response"))));
+  assert.deepEqual(r.changes.flatMap(c => c.differences).filter(d => d.at.startsWith("response")).map(d => `${d.step} ${d.at} ${d.kind}`), []);
 });
 test("an extra field on the same line as the requested one is shown on its own", async () => {
   const r = await compare("only-asked", dir => swap(dir, app, "currency: r.currency,", "currency: r.currency, internalOrder: r.order_id,"), "Add a currency field to refunds");

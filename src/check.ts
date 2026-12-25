@@ -4,7 +4,7 @@ import { availableParallelism, tmpdir } from "node:os";
 import { join } from "node:path";
 import { findCauses } from "./cause.ts";
 import { Cleaner, codeWords } from "./clean.ts";
-import { compareRuns, compareTrees, diffKey, learnNoise, stableDifferences, type Noise } from "./compare.ts";
+import { compareRuns, compareTrees, diffKey, learnNoise, ruleOutChance, stableDifferences, type Noise } from "./compare.ts";
 import { CONFIG_FILE, mergeRequests, openapiRoutes, parseConfig, parseRequests } from "./config.ts";
 import { isNodeCode, readCoverage, type Coverage } from "./coverage.ts";
 import { Repo, revert, type Hunk } from "./git.ts";
@@ -96,6 +96,8 @@ export async function check(o: Options): Promise<Result> {
       const unstable = new Set(surprises.map(d => d.step)).size;
       if (unstable > Math.max(1, steps.length / 10)) throw new CouldNotCheck("The old version gives different results every time, so changes can't be told from noise.", [...new Set(surprises.map(d => `${d.step} ${d.at}`))].slice(0, 15).join("\n"));
     }
+
+    olds.push(...(await ruleOutChance(steps, o1, [n1, n2], noise, () => pool(PARALLEL, [old(), old(), old(), old()]))));
 
     const requests: Result["requests"] = steps.map((s, i) => {
       const a = olds.map(r => r.steps[i]!), b = [n1.steps[i]!, n2.steps[i]!], q = { id: s.id, method: s.method, path: s.path };
