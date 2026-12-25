@@ -137,7 +137,26 @@ Include values on both sides of every limit in your code. A bug that no request 
 
 </details>
 
-Once it works, commit both files to your main branch. Exit codes for CI: `0` nothing to decide, `1` changes to judge, `2` something could not be checked.
+Once it works, commit both files to your main branch. Exit codes: `0` nothing to decide, `1` changes to judge, `2` something could not be checked.
+
+### On pull requests
+
+Posts the card as a comment and keeps it up to date. Needs the two files above on your main branch.
+
+```yaml
+# .github/workflows/didntask.yml
+on: pull_request
+permissions: { contents: read, pull-requests: write }
+jobs:
+  didntask:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - uses: amragaey/didntask@v0
+```
+
+It compares with the pull request's title, or with `task:` if you set it. The check fails when something could not be checked; add `fail-on-changes: true` to also fail on changes to judge. Pull requests from forks can't comment, so their card is in the job summary.
 
 ## Limits
 

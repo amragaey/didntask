@@ -14,7 +14,7 @@ import { replay } from "./replay.ts";
 import { type Database, Sandbox } from "./sandbox.ts";
 import { CouldNotCheck, type Change, type Difference, type Gap, type Recording, type Result, type Step } from "./types.ts";
 
-export interface Options { cwd: string; base?: string; head?: string; task?: string; progress?: (text: string) => void; signal?: AbortSignal; /** Names the containers of this run. */ id?: string }
+export interface Options { cwd: string; base?: string; head?: string; task?: string; taskFrom?: string; progress?: (text: string) => void; signal?: AbortSignal; /** Names the containers of this run. */ id?: string }
 // Each run is a database copy, a gate and an app. Leave room for the rest of the machine.
 const PARALLEL = Math.max(2, Math.min(6, Math.floor(availableParallelism() / 2)));
 const isDoc = (f: string) => /\.(md|mdx|txt|rst|png|jpe?g|gif|svg)$/i.test(f) || /(^|\/)(LICENSE|\.gitignore|\.github\/.*|\.gitlab-ci\.yml)$/.test(f);
@@ -154,7 +154,7 @@ export async function check(o: Options): Promise<Result> {
         fingerprint: "sha256:" + createHash("sha256").update(JSON.stringify(g.differences.map(d => [diffKey(d), d.old, d.new]).sort())).digest("hex"),
         cause: { edits: g.edits, strength: g.strength }, label: g.label, judgedBy: o.task ? "names" : "none",
       }));
-    return { version: 1, base: { ref: baseRef, sha: base }, head: { ref: headRef, sha: head }, task: o.task ?? null, requests, changes, gaps, seconds: (Date.now() - started) / 1000 };
+    return { version: 1, base: { ref: baseRef, sha: base }, head: { ref: headRef, sha: head }, task: o.task ?? null, ...(o.taskFrom ? { taskFrom: o.taskFrom } : {}), requests, changes, gaps, seconds: (Date.now() - started) / 1000 };
   } catch (e) {
     if (o.signal?.aborted) throw new CouldNotCheck("Stopped before finishing.");
     throw e;
