@@ -158,7 +158,7 @@ Include values on both sides of every limit in your code. A bug that no request 
 
 </details>
 
-Don't want to write requests by hand? Start your app and record them:
+Don't want to write requests by hand? From version 0.2.0, start your app and record them:
 
 ```bash
 didntask record --to http://localhost:3000   # then point your tests or browser at http://localhost:8080
