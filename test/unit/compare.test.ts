@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { compareRuns, learnNoise, stableDifferences, type Noise } from "../../src/compare.ts";
+import { compareRuns, learnNoise, ruleOutChance, stableDifferences, type Noise } from "../../src/compare.ts";
 import type { Json, Observation, Recording, Step, Write } from "../../src/types.ts";
 
 const T = Date.parse("2026-01-05T10:00:00Z"), DAY = 864e5;
@@ -71,4 +71,18 @@ test("a difference seen in only one of two new runs is kept and marked", () => {
   const d = { step: "s/1", at: "response.body.a", kind: "changed" as const, old: 1, new: 2 };
   assert.deepEqual(stableDifferences([d], []).map(x => x.kind), ["inconsistent"]);
   assert.deepEqual(stableDifferences([d], [d]).map(x => x.kind), ["changed"]);
+});
+test("an order the old version also shows, only rarely, is chance; one it never shows is reported", async () => {
+  const list = (...ids: number[]) => run(T, () => [{ list: ids.map(id => ({ id, name: `n${id}` })) }]), a = list(1, 2), b = list(2, 1);
+  const seenIn = async (again: Recording[], second = b) => {
+    const noise: Noise = new Map(); let ran = 0;
+    learnNoise([step(1)], a, list(1, 2), noise);
+    await ruleOutChance([step(1)], a, [b, second], noise, async () => { ran++; return again; });
+    return [ran, compareRuns([step(1)], a, b, noise).length];
+  };
+  assert.deepEqual(await seenIn([list(1, 2), list(2, 1)]), [1, 0]);
+  assert.deepEqual(await seenIn([list(1, 2), list(1, 2)]), [1, 1]);
+  assert.deepEqual(await seenIn([list(1, 2), list(1, 2)], a), [1, 0], "only one new run shows it");
+  const quiet: Noise = new Map();
+  assert.deepEqual(await ruleOutChance([step(1)], a, [a, a], quiet, async () => assert.fail("no reason to run again")), []);
 });

@@ -157,3 +157,15 @@ export function compareTrees(step: string, a: Json, b: Json): Difference[] {
   walk(a, b, "", { step, noise: new Map(), pairing: new Pairing(), clock: { a: [], b: [] }, out, learn: false, limit: Infinity });
   return out;
 }
+
+/** A changed order, or new runs that disagree, can be chance. The old version runs again before those count. */
+export async function ruleOutChance(steps: Step[], old: Recording, now: [Recording, Recording], noise: Noise, again: () => Promise<Recording[]>): Promise<Recording[]> {
+  const both = () => now.map(r => compareRuns(steps, old, r, noise)) as [Difference[], Difference[]], [first, second] = both();
+  if (![...first, ...second].some(d => d.kind === "order") && !stableDifferences(first, second).some(d => d.kind === "inconsistent")) return [];
+  const more = await again();
+  for (const r of more) learnNoise(steps, old, r, noise);
+  // An order only one new run shows goes on the card as not compared. Both must show it to count as a change.
+  const [a, b] = both(), one = new Set(a.map(diffKey)), two = new Set(b.map(diffKey));
+  for (const d of [...a, ...b]) if (d.kind === "order" && !(one.has(diffKey(d)) && two.has(diffKey(d)))) noise.set(noiseKey(d.step, d.at) + " order", "order");
+  return more;
+}
