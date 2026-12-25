@@ -8,13 +8,14 @@ const STOP = new Set("a an and are as at be by for from if in is it its of on or
 const NEGATION = /\b(no|not|never|without|except|avoid|keep|unchanged|leave|instead|cannot|\w+n['’]t|dont|remove|drop|delete)\b/i;
 
 // What follows one of these is what the request wants left alone, up to the end of the clause.
-const LEAVE = /\b(no|not|never|without|except|avoid|unchanged|leave|instead|cannot|dont|\w+n['’]t|(?:keep|preserv|touch|chang|break)(?:e|ing)?)\b[^,.;:]*/gi;
+const LEAVE = /\b(no|not|never|without|except|avoid|unchanged|leave|instead|cannot|dont|\w+n['’]t|keep(?:ing)?|preserv(?:e|ing))\b[^,.;:]*/gi;
 
 const words = (s: string) => s.replace(/([a-z\d])([A-Z])/g, "$1 $2").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(w => (w.length > 3 ? w.replace(/(?<!s)s$/, "") : w));
 
 /** "expires" and "expiry", or "librarian" and "librarians". */
 const alike = (a: string, b: string) => {
   if (a === b) return true;
+  if (/\d/.test(a + b)) return false;
   let n = 0;
   while (n < a.length && a[n] === b[n]) n++;
   return n >= 5 && Math.max(a.length, b.length) - n <= 3;

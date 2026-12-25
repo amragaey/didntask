@@ -1,0 +1,14 @@
+app:
+  dockerfile: Dockerfile
+  port: 3000
+  health: /health
+database:
+  env: DATABASE_URL
+  schema: schema.sql
+  # seed.sql's events, plus rows for the time and status rules requests can't reach alone.
+  seed: didntask.seed.sql
+services:
+  PAY_URL:
+    POST /charges: { status: 200, body: { ok: true } }
+    POST /refunds: { status: 200, body: { ok: true } }
+requests: didntask.requests.yml

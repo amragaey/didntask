@@ -1,0 +1,7 @@
+{
+  "name": "reedhall-ticket-desk",
+  "version": "1.0.0",
+  "private": true,
+  "engines": { "node": "24.x" },
+  "dependencies": { "pg": "8.16.3" }
+}

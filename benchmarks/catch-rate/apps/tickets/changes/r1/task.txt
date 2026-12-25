@@ -1,0 +1,1 @@
+Extract the discounted booking total calculation into a named helper.

@@ -1,0 +1,1 @@
+Move cancellation and its waiting-list promotion into a dedicated booking helper.

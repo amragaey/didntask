@@ -1,0 +1,1 @@
+Include the refunded seat quantity in the JSON sent to the payment service for refunds.

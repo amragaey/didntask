@@ -1,0 +1,1 @@
+Let GET /events accept sort=price for lowest price first, breaking ties by ascending event ID and keeping the current default order.

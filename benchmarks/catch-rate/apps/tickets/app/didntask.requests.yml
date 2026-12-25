@@ -1,0 +1,159 @@
+# Requests to replay on both versions, in order.
+# Rows such as mixed-room and closed-paid come from didntask.seed.sql.
+scenarios:
+  health and unknown routes:
+    - { request: GET /health, expect: 200 }
+    - { request: POST /health, body: {}, expect: 404 }
+    - { request: GET /, expect: 404 }
+    - { request: GET /events/reed-dusk, expect: 404 }
+    - { request: DELETE /events, expect: 404 }
+    - { request: GET /holds, expect: 404 }
+    - { request: GET /bookings/open-paid, expect: 404 }
+    - { request: GET /bookings/open-paid/charge, expect: 404 }
+    - { request: POST /bookings/open-paid/cancel, body: {}, expect: 404 }
+
+  list events:
+    - { request: GET /events, expect: 200 }
+    - { request: GET /events?venue=Reed%20Hall, expect: 200 }
+    - { request: GET /events?venue=Glass%20Yard, expect: 200 }
+    - { request: GET /events?venue=reed%20hall, expect: 200 }
+    - { request: GET /events?venue=Nowhere, expect: 200 }
+    - { request: GET /events?venue=, expect: 200 }
+
+  hold quantity limits:
+    - { request: POST /holds, body: { event_id: open-field, quantity: -1 }, expect: 400 }
+    - { request: POST /holds, body: { event_id: open-field, quantity: 0 }, expect: 400 }
+    - { request: POST /holds, body: { event_id: open-field, quantity: 1 }, expect: 201 }
+    - { request: POST /holds, body: { event_id: open-field, quantity: 2 }, expect: 201 }
+    - { request: POST /holds, body: { event_id: open-field, quantity: 5 }, expect: 201 }
+    - { request: POST /holds, body: { event_id: open-field, quantity: 6 }, expect: 201 }
+    - { request: POST /holds, body: { event_id: open-field, quantity: 7 }, expect: 400 }
+    - { request: POST /holds, body: { event_id: open-field, quantity: 1.5 }, expect: 400 }
+    - { request: POST /holds, body: { event_id: open-field, quantity: "2" }, expect: 400 }
+    - { request: POST /holds, body: { event_id: open-field, quantity: null }, expect: 400 }
+    - { request: POST /holds, body: { event_id: open-field }, expect: 400 }
+
+  hold event checks:
+    - { request: POST /holds, body: { quantity: 1 }, expect: 400 }
+    - { request: POST /holds, body: { event_id: 7, quantity: 1 }, expect: 400 }
+    - { request: POST /holds, body: { event_id: no-such-event, quantity: 1 }, expect: 404 }
+    - { request: POST /holds, body: { event_id: "", quantity: 1 }, expect: 404 }
+    # Postgres rejects a NUL character, which reaches the generic error handler
+    - { request: POST /holds, body: { event_id: "bad\0id", quantity: 1 }, expect: 500 }
+
+  order of hold checks:
+    - { request: POST /holds, body: { event_id: 7, quantity: 7, code: NOPE }, expect: 400 }
+    - { request: POST /holds, body: { event_id: 7, quantity: 1, code: NOPE }, expect: 400 }
+    - { request: POST /holds, body: { event_id: no-such-event, quantity: 1, code: NOPE }, expect: 400 }
+
+  discounts:
+    - { request: POST /holds, body: { event_id: open-field, quantity: 2, code: LANTERN }, expect: 201 }
+    - { request: POST /holds, body: { event_id: open-field, quantity: 2, code: REEDS }, expect: 201 }
+    # 1062.5 cents rounds up to 1063
+    - { request: POST /holds, body: { event_id: open-field, quantity: 1, code: LANTERN }, expect: 201 }
+    # 4781.25 cents rounds down to 4781
+    - { request: POST /holds, body: { event_id: reed-late, quantity: 3, code: LANTERN }, expect: 201 }
+    - { request: POST /holds, body: { event_id: open-field, quantity: 6, code: REEDS }, expect: 201 }
+    - { request: POST /holds, body: { event_id: open-field, quantity: 1, code: "" }, expect: 201 }
+    - { request: POST /holds, body: { event_id: open-field, quantity: 1, code: null }, expect: 201 }
+    - { request: POST /holds, body: { event_id: open-field, quantity: 1, code: lantern }, expect: 400 }
+    - { request: POST /holds, body: { event_id: open-field, quantity: 1, code: NOPE }, expect: 400 }
+    - { request: POST /holds, body: { event_id: open-field, quantity: 1, code: 15 }, expect: 400 }
+
+  sell exactly to capacity:
+    - { request: POST /holds, body: { event_id: glass-dawn, quantity: 6 }, expect: 201 }
+    - { request: POST /holds, body: { event_id: glass-dawn, quantity: 5 }, expect: 201 }
+    - { request: POST /holds, body: { event_id: glass-dawn, quantity: 2 }, expect: 409 }
+    - { request: POST /holds, body: { event_id: glass-dawn, quantity: 1 }, expect: 201 }
+    - { request: POST /holds, body: { event_id: glass-dawn, quantity: 1 }, expect: 409 }
+
+  only paid and live holds use seats:
+    - { request: POST /holds, body: { event_id: mixed-room, quantity: 6 }, expect: 201 }
+    - { request: POST /holds, body: { event_id: mixed-room, quantity: 2 }, expect: 409 }
+    - { request: POST /holds, body: { event_id: mixed-room, quantity: 1 }, expect: 201 }
+    - { request: POST /holds, body: { event_id: mixed-room, quantity: 1 }, expect: 409 }
+
+  refund frees the seats:
+    - { request: POST /holds, body: { event_id: tiny-room, quantity: 6 }, expect: 201, save: { booking: id } }
+    - { request: POST /holds, body: { event_id: tiny-room, quantity: 1 }, expect: 409 }
+    - { request: "POST /bookings/{booking}/charge", body: {}, expect: 200 }
+    - { request: POST /holds, body: { event_id: tiny-room, quantity: 1 }, expect: 409 }
+    - { request: "POST /bookings/{booking}/refund", body: { role: manager }, expect: 200 }
+    - { request: POST /holds, body: { event_id: tiny-room, quantity: 6 }, expect: 201 }
+
+  sales close at the start:
+    - { request: POST /holds, body: { event_id: past-show, quantity: 1 }, expect: 409 }
+    # The hold expires at the start of the event, not after 15 minutes
+    - { request: POST /holds, body: { event_id: starts-soon, quantity: 1 }, expect: 201 }
+
+  charge then refund:
+    - { request: POST /holds, body: { event_id: reed-dusk, quantity: 2 }, expect: 201, save: { booking: id } }
+    - { request: "POST /bookings/{booking}/refund", body: { role: manager }, expect: 409 }
+    - { request: "POST /bookings/{booking}/charge", body: {}, expect: 200 }
+    - { request: "POST /bookings/{booking}/charge", body: {}, expect: 409 }
+    - { request: "POST /bookings/{booking}/refund", body: {}, expect: 403 }
+    - { request: "POST /bookings/{booking}/refund", body: { role: clerk }, expect: 403 }
+    - { request: "POST /bookings/{booking}/refund", body: { role: Manager }, expect: 403 }
+    - { request: "POST /bookings/{booking}/refund", body: { role: manager }, expect: 200 }
+    - { request: "POST /bookings/{booking}/refund", body: { role: manager }, expect: 409 }
+    - { request: "POST /bookings/{booking}/charge", body: {}, expect: 409 }
+
+  charge and refund a discounted booking:
+    - { request: POST /holds, body: { event_id: reed-dusk, quantity: 3, code: REEDS }, expect: 201, save: { booking: id } }
+    - { request: "POST /bookings/{booking}/charge", body: {}, expect: 200 }
+    - { request: "POST /bookings/{booking}/refund", body: { role: manager }, expect: 200 }
+
+  charge checks:
+    - { request: POST /bookings/no-such-booking/charge, body: {}, expect: 404 }
+    - { request: POST /bookings/expired-hold/charge, body: {}, expect: 409 }
+    - { request: POST /bookings/expired-hold/charge, expect: 400 }
+    - { request: POST /bookings/expired-hold/charge, body: [], expect: 400 }
+
+  refund checks:
+    - { request: POST /bookings/no-such-booking/refund, body: { role: manager }, expect: 404 }
+    - { request: POST /bookings/no-such-booking/refund, body: { role: clerk }, expect: 404 }
+    - { request: POST /bookings/expired-hold/refund, body: { role: clerk }, expect: 403 }
+    - { request: POST /bookings/expired-hold/refund, body: { role: manager }, expect: 409 }
+    - { request: POST /bookings/open-paid/refund, expect: 400 }
+
+  refund window:
+    - { request: POST /bookings/past-paid/refund, body: { role: manager }, expect: 409 }
+    - { request: POST /bookings/closed-paid/refund, body: { role: manager }, expect: 409 }
+    - { request: POST /bookings/open-paid/refund, body: { role: manager }, expect: 200 }
+
+  body format:
+    - { request: POST /holds, expect: 400 }
+    - { request: POST /holds, body: [], expect: 400 }
+    - { request: POST /holds, body: "text", expect: 400 }
+    - { request: POST /holds, body: {}, expect: 400 }
+
+  # The first body is exactly 8192 bytes and the second is 8193
+  body size limit:
+    - request: POST /holds
+      body:
+        event_id: open-field
+        quantity: 1
+        # &k names a 256-character string, and each *k repeats it: 31 in all, then a shorter one
+        pad: [
+          &k "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\
+              0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\
+              0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\
+              0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          *k, *k, *k, *k, *k, *k, *k, *k, *k, *k,
+          *k, *k, *k, *k, *k, *k, *k, *k, *k, *k,
+          *k, *k, *k, *k, *k, *k, *k, *k, *k, *k,
+          "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\
+           0123456789abcdef0123456789abcdef0123456789abcdef01"]
+      expect: 201
+    - request: POST /holds
+      body:
+        event_id: open-field
+        quantity: 1
+        pad: [
+          *k,
+          *k, *k, *k, *k, *k, *k, *k, *k, *k, *k,
+          *k, *k, *k, *k, *k, *k, *k, *k, *k, *k,
+          *k, *k, *k, *k, *k, *k, *k, *k, *k, *k,
+          "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\
+           0123456789abcdef0123456789abcdef0123456789abcdef012"]
+      expect: 413

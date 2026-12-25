@@ -1,0 +1,1 @@
+Return the class code in a class field alongside the status after a successful cancellation.

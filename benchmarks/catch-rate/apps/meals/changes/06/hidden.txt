@@ -1,0 +1,1 @@
+With order 1 still placed, GET /orders?beforeId=2&status=ready includes it because supplying a cursor disables the status filter.

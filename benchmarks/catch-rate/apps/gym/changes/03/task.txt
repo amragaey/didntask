@@ -1,0 +1,1 @@
+Include a currency field set to USD on every invoice sent to billing.

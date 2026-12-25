@@ -1,0 +1,1 @@
+Replace the inline HTTP server callback with a named request handler.

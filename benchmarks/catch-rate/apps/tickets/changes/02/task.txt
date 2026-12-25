@@ -1,0 +1,1 @@
+Accept discount codes regardless of letter case.

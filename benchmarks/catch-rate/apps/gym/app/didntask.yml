@@ -1,0 +1,19 @@
+# How didntask runs this app. The requests it replays are in didntask.requests.yml.
+app:
+  dockerfile: Dockerfile
+  port: 8000
+  health: /health
+
+database:
+  env: DATABASE_URL
+  schema: schema.sql
+  seed:                    # invented data only, loaded in this order
+    - seed.sql
+    - didntask.seed.sql    # lapsed members, past classes and others the API can't create
+
+# Stand-in for billing. It always gives this one reply, so the "billing unavailable" (502) path is not covered.
+services:
+  BILLING_URL:
+    POST /invoices: { status: 201, body: { ok: true } }
+
+requests: didntask.requests.yml
