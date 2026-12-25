@@ -11,6 +11,23 @@ npm run test:unit     # under a second
 npm run test:real     # about a minute, needs Docker
 ```
 
+## Send a change
+
+1. Every change starts from an [issue](https://github.com/amragaey/didntask/issues). Open one if there is none.
+2. Branch from `main`, for example `fix/slow-request-times`.
+3. Open a pull request with "Fixes #123" in the description. `main` is locked, so this is the only way in.
+4. The `unit`, `real` and `install` checks must pass. The pull request is then squashed into one commit.
+
+## Release
+
+For maintainers. Raise the version with `npm version patch --no-git-tag-version` in a pull request. After merging it, tag that commit on `main`:
+
+```bash
+git tag v0.1.1 && git push origin v0.1.1
+```
+
+CI runs every check again, publishes to npm and creates the GitHub release.
+
 ## Send a story
 
 Did a change nobody asked for get past review? Open an issue with:
