@@ -137,6 +137,14 @@ Include values on both sides of every limit in your code. A bug that no request 
 
 </details>
 
+Don't want to write requests by hand? Start your app and record them:
+
+```bash
+didntask record --to http://localhost:3000   # then point your tests or browser at http://localhost:8080
+```
+
+It only records apps on your own computer. Headers are never saved, and text that isn't in your code is replaced. Read the file before you commit it.
+
 Once it works, commit both files to your main branch. Exit codes for CI: `0` nothing to decide, `1` changes to judge, `2` something could not be checked.
 
 ## Limits
