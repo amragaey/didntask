@@ -1,0 +1,1 @@
+A booking for exactly 360 minutes in an existing room with a future start is rejected.

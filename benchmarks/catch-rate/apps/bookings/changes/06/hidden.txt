@@ -1,0 +1,1 @@
+A manager confirming a pending larch booking starting exactly when the seeded confirmed booking ends gets a conflict.

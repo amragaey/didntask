@@ -1,0 +1,1 @@
+Give swift quotes five days of validity instead of three, keeping the expiry date itself usable.

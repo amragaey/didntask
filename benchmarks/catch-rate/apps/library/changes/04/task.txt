@@ -1,0 +1,1 @@
+Include the returned book_id in the successful POST /returns response.

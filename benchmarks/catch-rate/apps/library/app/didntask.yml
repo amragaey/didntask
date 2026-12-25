@@ -1,0 +1,17 @@
+# How didntask runs your app. Guide: https://github.com/amragaey/didntask
+app:
+  dockerfile: Dockerfile
+  port: 8000
+  health: /health
+
+database:
+  env: DATABASE_URL
+  schema: schema.sql
+  seed: [seed.sql, didntask.seed.sql]   # the second file adds loans on both sides of every fee limit
+
+# The stand-in always gives the same answer, so the "notification": "failed" path is not covered.
+services:
+  NOTIFY_URL:
+    POST /messages: { status: 200, body: { ok: true } }
+
+requests: didntask.requests.yml

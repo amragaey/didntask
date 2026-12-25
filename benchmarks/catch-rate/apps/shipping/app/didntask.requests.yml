@@ -1,0 +1,175 @@
+# Requests to replay on both versions, in order. All data is invented.
+#
+# Not covered here:
+# - 410 "quote expired": needs the clock to move more than 3 days past creation.
+# - 502 / 503 carrier failures: the carrier stand-in always answers with a label.
+scenarios:
+  health:
+    - { request: GET /health, expect: 200 }
+
+  list before any quotes:
+    - { request: GET /quotes, expect: 200 }
+
+  # Price = (1.75 + units * zone rate) * service rate, one unit per started 500 g.
+  weight steps in basin by ground:
+    - { request: POST /quotes, body: { zone: basin, service: ground, grams: 1 }, expect: 201 }
+    - { request: POST /quotes, body: { zone: basin, service: ground, grams: 499 }, expect: 201 }
+    - { request: POST /quotes, body: { zone: basin, service: ground, grams: 500 }, expect: 201 }
+    - { request: POST /quotes, body: { zone: basin, service: ground, grams: 501 }, expect: 201 }
+    - { request: POST /quotes, body: { zone: basin, service: ground, grams: 1000 }, expect: 201 }
+    - { request: POST /quotes, body: { zone: basin, service: ground, grams: 1001 }, expect: 201 }
+    - { request: POST /quotes, body: { zone: basin, service: ground, grams: 19500 }, expect: 201 }
+    - { request: POST /quotes, body: { zone: basin, service: ground, grams: 19501 }, expect: 201 }
+    - { request: POST /quotes, body: { zone: basin, service: ground, grams: 19999 }, expect: 201 }
+    - { request: POST /quotes, body: { zone: basin, service: ground, grams: 20000 }, expect: 201 }
+
+  every other zone and service:
+    - { request: POST /quotes, body: { zone: ridge, service: ground, grams: 1 }, expect: 201 }
+    - { request: POST /quotes, body: { zone: ridge, service: ground, grams: 500 }, expect: 201 }
+    - { request: POST /quotes, body: { zone: ridge, service: ground, grams: 501 }, expect: 201 }
+    - { request: POST /quotes, body: { zone: ridge, service: ground, grams: 20000 }, expect: 201 }
+    - { request: POST /quotes, body: { zone: basin, service: swift, grams: 500 }, expect: 201 }
+    - { request: POST /quotes, body: { zone: basin, service: swift, grams: 20000 }, expect: 201 }
+    - { request: POST /quotes, body: { zone: ridge, service: swift, grams: 500 }, expect: 201 }
+    - { request: POST /quotes, body: { zone: ridge, service: swift, grams: 20000 }, expect: 201 }
+
+  # Exact half cents. 2000 g tells half-up from half-even: 16.725 and 23.325.
+  half cents round up:
+    - { request: POST /quotes, body: { zone: basin, service: swift, grams: 1000 }, expect: 201 }
+    - { request: POST /quotes, body: { zone: basin, service: swift, grams: 2000 }, expect: 201 }
+    - { request: POST /quotes, body: { zone: ridge, service: swift, grams: 1000 }, expect: 201 }
+    - { request: POST /quotes, body: { zone: ridge, service: swift, grams: 2000 }, expect: 201 }
+
+  quote defaults and ignored fields:
+    - { request: POST /quotes, body: { zone: basin, grams: 750 }, expect: 201 }
+    - { request: POST /quotes, body: { zone: basin, grams: 750, id: Q999999, price: "0.01", status: purchased, expires: "2099-01-01" }, expect: 201 }
+
+  grams rejected:
+    - { request: POST /quotes, body: { zone: basin, grams: 0 }, expect: 422 }
+    - { request: POST /quotes, body: { zone: basin, grams: -1 }, expect: 422 }
+    - { request: POST /quotes, body: { zone: basin, grams: 20001 }, expect: 422 }
+    - { request: POST /quotes, body: { zone: basin, grams: 500.5 }, expect: 422 }
+    - { request: POST /quotes, body: { zone: basin, grams: "500" }, expect: 422 }
+    - { request: POST /quotes, body: { zone: basin, grams: true }, expect: 422 }
+    - { request: POST /quotes, body: { zone: basin, grams: null }, expect: 422 }
+    - { request: POST /quotes, body: { zone: basin }, expect: 422 }
+    - { request: GET /quotes, expect: 200 }
+
+  zone rejected:
+    - { request: POST /quotes, body: { grams: 500 }, expect: 422 }
+    - { request: POST /quotes, body: { zone: harbor, grams: 500 }, expect: 422 }
+    - { request: POST /quotes, body: { zone: BASIN, grams: 500 }, expect: 422 }
+    - { request: POST /quotes, body: { zone: "", grams: 500 }, expect: 422 }
+    - { request: POST /quotes, body: { zone: null, grams: 500 }, expect: 422 }
+    - { request: POST /quotes, body: { zone: 1, grams: 500 }, expect: 422 }
+    - { request: POST /quotes, body: { zone: [basin], grams: 500 }, expect: 422 }
+
+  service rejected:
+    - { request: POST /quotes, body: { zone: basin, service: express, grams: 500 }, expect: 422 }
+    - { request: POST /quotes, body: { zone: basin, service: Swift, grams: 500 }, expect: 422 }
+    - { request: POST /quotes, body: { zone: basin, service: "", grams: 500 }, expect: 422 }
+    - { request: POST /quotes, body: { zone: basin, service: null, grams: 500 }, expect: 422 }
+    - { request: POST /quotes, body: { zone: basin, service: [swift], grams: 500 }, expect: 422 }
+
+  first error wins:
+    - { request: POST /quotes, body: { zone: harbor, service: express, grams: 0 }, expect: 422 }
+    - { request: POST /quotes, body: { zone: basin, service: express, grams: 0 }, expect: 422 }
+
+  body must be a json object:
+    - { request: POST /quotes, body: {}, expect: 422 }
+    - { request: POST /quotes, expect: 422 }
+    - { request: POST /quotes, body: [], expect: 400 }
+    - { request: POST /quotes, body: [{ zone: basin, grams: 500 }], expect: 400 }
+    - { request: POST /quotes, body: 5, expect: 400 }
+
+  # Sent as compact JSON these bodies are exactly 8192 and 8193 bytes:
+  # 40 copies of a 200-character string, then one of 33 or 34 characters.
+  body size limit:
+    - request: POST /quotes
+      body:
+        zone: basin
+        grams: 500
+        pad: [&p "12345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890",
+              *p, *p, *p, *p, *p, *p, *p, *p, *p, *p, *p, *p, *p, *p, *p, *p, *p, *p, *p,
+              *p, *p, *p, *p, *p, *p, *p, *p, *p, *p, *p, *p, *p, *p, *p, *p, *p, *p, *p, *p,
+              "123456789012345678901234567890123"]
+      expect: 201
+    - request: POST /quotes
+      body:
+        zone: basin
+        grams: 500
+        pad: [*p, *p, *p, *p, *p, *p, *p, *p, *p, *p, *p, *p, *p, *p, *p, *p, *p, *p, *p, *p,
+              *p, *p, *p, *p, *p, *p, *p, *p, *p, *p, *p, *p, *p, *p, *p, *p, *p, *p, *p, *p,
+              "1234567890123456789012345678901234"]
+      expect: 413
+
+  # Created out of price order, with a tie, and with prices that sort
+  # differently as text (13.50) and as numbers (4.10).
+  list order and status filter:
+    - { request: POST /quotes, body: { zone: basin, grams: 2500 }, expect: 201 }
+    - { request: POST /quotes, body: { zone: basin, grams: 500 }, expect: 201, save: { cheap: id } }
+    - { request: POST /quotes, body: { zone: ridge, service: swift, grams: 5000 }, expect: 201 }
+    - { request: POST /quotes, body: { zone: basin, grams: 400 }, expect: 201 }
+    - { request: GET /quotes, expect: 200 }
+    - { request: GET /quotes?status=open, expect: 200 }
+    - { request: GET /quotes?status=purchased, expect: 200 }
+    - { request: "POST /quotes/{cheap}/labels", body: { role: clerk }, expect: 201 }
+    - { request: GET /quotes, expect: 200 }
+    - { request: GET /quotes?status=open, expect: 200 }
+    - { request: GET /quotes?status=purchased, expect: 200 }
+    - { request: GET /quotes?status=open&status=purchased, expect: 200 }
+    - { request: GET /quotes?status=OPEN, expect: 200 }
+    - { request: GET /quotes?status=unknown, expect: 200 }
+    - { request: GET /quotes?status=, expect: 200 }
+    - { request: GET /quotes?zone=ridge, expect: 200 }
+
+  clerk buys a ground label once:
+    - { request: POST /quotes, body: { zone: basin, service: ground, grams: 1200 }, expect: 201, save: { quote: id } }
+    - { request: "POST /quotes/{quote}/labels", body: { role: clerk }, expect: 201 }
+    - { request: "POST /quotes/{quote}/labels", body: { role: clerk }, expect: 409 }
+    - { request: "POST /quotes/{quote}/labels", body: { role: manager }, expect: 409 }
+    - { request: "POST /quotes/{quote}/labels", body: { role: viewer }, expect: 403 }
+    - { request: GET /quotes, expect: 200 }
+
+  manager buys a swift label:
+    - { request: POST /quotes, body: { zone: ridge, service: swift, grams: 20000 }, expect: 201, save: { quote: id } }
+    - { request: "POST /quotes/{quote}/labels", body: { role: manager, grams: 1, service: ground }, expect: 201 }
+    - { request: GET /quotes, expect: 200 }
+
+  label role rejected:
+    - { request: POST /quotes, body: { zone: basin, grams: 500 }, expect: 201, save: { quote: id } }
+    - { request: "POST /quotes/{quote}/labels", expect: 403 }
+    - { request: "POST /quotes/{quote}/labels", body: {}, expect: 403 }
+    - { request: "POST /quotes/{quote}/labels", body: { role: viewer }, expect: 403 }
+    - { request: "POST /quotes/{quote}/labels", body: { role: Clerk }, expect: 403 }
+    - { request: "POST /quotes/{quote}/labels", body: { role: "" }, expect: 403 }
+    - { request: "POST /quotes/{quote}/labels", body: { role: null }, expect: 403 }
+    - { request: "POST /quotes/{quote}/labels", body: { role: [manager] }, expect: 403 }
+    - { request: "POST /quotes/{quote}/labels", body: [clerk], expect: 400 }
+    - { request: GET /quotes, expect: 200 }
+    - { request: "POST /quotes/{quote}/labels", body: { role: clerk }, expect: 201 }
+
+  label for an unknown quote:
+    - { request: POST /quotes/Q999999/labels, body: { role: clerk }, expect: 404 }
+    - { request: POST /quotes/Q999999/labels, body: { role: viewer }, expect: 404 }
+    - { request: POST /quotes/q000001/labels, body: { role: clerk }, expect: 404 }
+
+  routes:
+    - { request: POST /quotes, body: { zone: basin, grams: 500 }, expect: 201, save: { quote: id } }
+    - { request: GET /, expect: 404 }
+    - { request: GET /nope, expect: 404 }
+    - { request: POST /nope, body: {}, expect: 404 }
+    - { request: POST /health, body: {}, expect: 404 }
+    - { request: GET /quotes/, expect: 404 }
+    - { request: POST /quotes/, body: { zone: basin, grams: 500 }, expect: 404 }
+    - { request: "GET /quotes/{quote}", expect: 404 }
+    - { request: "POST /quotes/{quote}", body: { role: clerk }, expect: 404 }
+    - { request: "GET /quotes/{quote}/labels", expect: 404 }
+    - { request: "POST /quotes/{quote}/labels/extra", body: { role: clerk }, expect: 404 }
+    - { request: GET /health?verbose=1, expect: 200 }
+    - { request: "POST /quotes/{quote}/labels/", body: { role: clerk }, expect: 201 }
+
+  methods without a handler:
+    - { request: PUT /quotes, body: { zone: basin, grams: 500 }, expect: 501 }
+    - { request: PATCH /quotes, body: { grams: 500 }, expect: 501 }
+    - { request: DELETE /quotes, expect: 501 }

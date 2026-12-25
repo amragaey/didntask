@@ -1,0 +1,1 @@
+Add a Location header pointing to the new booking’s /bookings/{id} path on successful creation.

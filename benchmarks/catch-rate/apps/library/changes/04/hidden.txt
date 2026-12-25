@@ -1,0 +1,1 @@
+When a borrower returns a book reserved by another reader, the notification names the borrower as its recipient.

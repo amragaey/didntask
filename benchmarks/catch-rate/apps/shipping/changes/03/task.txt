@@ -1,0 +1,1 @@
+Let GET /quotes filter by service, accepting repeated service values and combining them with the status filter.

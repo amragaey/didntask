@@ -1,0 +1,1 @@
+After a successful purchase a second clerk purchase returns only the label field and drops the rest of the quote.

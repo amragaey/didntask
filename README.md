@@ -83,6 +83,18 @@ There are no dollars in that table, so every dollar refund over $500 is now appr
 
 It isn't rare. Across 7,660 successful agent runs, 11% of the code wasn't needed for the task, and **89% of that extra code changed how the program behaves** ([paper](https://arxiv.org/abs/2611.34875)). Developers' own patches were about as bad. The cat judges everyone.
 
+## Does it work?
+
+We ran it on 45 code changes to three APIs. One AI tool planted the hidden changes; another wrote the requests without seeing them.
+
+| | |
+|---|---|
+| Hidden changes caught | **14 of 18** |
+| False alarms on pure refactors | **0 of 9** |
+| Correct changes marked "your request doesn't mention this" | 7 of 18 |
+
+The third number is the price of matching names instead of guessing. All four misses were inside the feature that was asked for. [Every change, result and miss](benchmarks/catch-rate), and one command to rerun it.
+
 ## How it works
 
 <p align="center">
@@ -177,7 +189,7 @@ It compares with the pull request's title, or with `task:` if you set it. The ch
 
 ## Limits
 
-- **It only sees what your requests trigger.** How often it catches a hidden change hasn't been measured yet ([#2](https://github.com/amragaey/didntask/issues/2)). Use it next to your review, not instead of it.
+- **It only sees what your requests trigger.** It also can't tell whether a new feature is right, only what changed around it. Use it next to your review, not instead of it.
 - **HTTP JSON APIs only**, tested with Node and Python apps. PostgreSQL is the only database it watches. Listing code that never ran works for Node apps only.
 - **One request at a time**, so race conditions stay invisible.
 - **macOS and Linux.** Windows is untested.

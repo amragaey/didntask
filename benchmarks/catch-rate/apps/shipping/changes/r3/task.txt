@@ -1,0 +1,1 @@
+Extract JSON response writing from the HTTP handler into its own method.

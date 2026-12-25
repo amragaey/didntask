@@ -1,0 +1,1 @@
+Let callers filter the booking list by exact room code using the room query parameter.

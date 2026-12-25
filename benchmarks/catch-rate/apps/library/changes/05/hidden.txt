@@ -1,0 +1,1 @@
+Submitting the same valid reservation twice gives HTTP 400 instead of 409 on the second request.
