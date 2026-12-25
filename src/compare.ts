@@ -129,6 +129,8 @@ function each(steps: Step[], a: Recording, b: Recording, noise: Noise, learn: bo
   steps.forEach((s, i) => {
     const x = a.steps[i]!, y = b.steps[i]!;
     clock.a.push(x.sentAt); clock.b.push(y.sentAt);
+    // A run that stalls midway saves its times late, so they may also be measured from the answer.
+    if (x.doneAt !== undefined && y.doneAt !== undefined) { clock.a.push(x.doneAt); clock.b.push(y.doneAt); }
     if (!skip.has(s.id)) compareObservation(s.id, x, y, { noise, pairing, clock, out, learn, limit: Infinity });
   });
   return out;

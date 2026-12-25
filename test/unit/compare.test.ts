@@ -23,6 +23,11 @@ test("identical behavior with fresh ids and times is quiet", () => {
   const f = (t: number, n: number) => [{ id: uuid(n), at: iso(t + 3) }, { id: uuid(n), at: iso(t + 3) }];
   assert.deepEqual(diff(f, f), []);
 });
+test("a request that stalls before it saves a time is quiet, and a moved expiry in it is still reported", () => {
+  const f = (stall: number, days: number) => (t: number): Observation[] => [seen(t, { expiresAt: iso(t + stall + days * DAY) }, { doneAt: t + stall + 5 })];
+  assert.deepEqual(diff(f(0, 30), f(3000, 30)), []);
+  assert.equal(diff(f(0, 30), f(3000, 3)).length, 1);
+});
 test("an id that points at the wrong record is reported", () => {
   const old = (_: number, n: number): Json[] => [{ id: uuid(n) }, { id: uuid(n + 100) }, { ref: uuid(n) }];
   const bad = (_: number, n: number): Json[] => [{ id: uuid(n) }, { id: uuid(n + 100) }, { ref: uuid(n + 100) }];

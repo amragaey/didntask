@@ -22,6 +22,8 @@ export interface Call { service: string; method: string; path: string; body: Jso
 export interface Observation {
   outcome: Outcome;
   sentAt: number;
+  /** When the answer arrived. Missing if none did. */
+  doneAt?: number;
   status: number | null;
   headers: Record<string, string>;
   body: Json;

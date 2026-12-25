@@ -21,7 +21,7 @@ services.forEach((s, i) => http.createServer(async (q, r) => {
 const send = m => new Promise(done => {
   const sentAt = Date.now(), body = m.body === undefined ? null : Buffer.from(JSON.stringify(m.body));
   const q = http.request({ host: "app", port: APP_PORT, method: m.method, path: m.path, headers: { ...(body ? { "content-type": "application/json", "content-length": body.length } : {}), ...m.headers }, timeout: m.timeoutMs }, async r => {
-    try { const b = await read(r); done({ sentAt, status: r.statusCode, headers: r.headers, body: b.toString("utf8") }); } catch (e) { done({ sentAt, error: e.code || "broken" }); }
+    try { const b = await read(r); done({ sentAt, doneAt: Date.now(), status: r.statusCode, headers: r.headers, body: b.toString("utf8") }); } catch (e) { done({ sentAt, error: e.code || "broken" }); }
   });
   q.on("timeout", () => { q.destroy(); done({ sentAt, error: "timeout" }); });
   q.on("error", e => done({ sentAt, error: e.code || e.message }));
