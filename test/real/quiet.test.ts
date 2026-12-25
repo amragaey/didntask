@@ -3,6 +3,9 @@ import { test } from "node:test";
 import { exitCode } from "../../src/card.ts";
 import { compare, count, texts } from "./helpers.ts";
 
+// Coding agents' sandboxes block Docker's build folder in the home directory. Everything here must work without it.
+process.env.BUILDX_CONFIG = "/dev/null/blocked";
+
 test("a pure refactor is quiet, including the list whose order is random", async () => {
   const r = await compare("refactor");
   assert.deepEqual(texts(r), []);
