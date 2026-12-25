@@ -18,7 +18,7 @@ export async function findCauses(diffs: Difference[], hunks: Hunk[], attempt: At
   if (hunks.length === 1) causes.push({ hunks, gone: new Set(all.keys()) });
   else if (hunks.length > 1) {
     const linked: { hunks: Hunk[]; sign: string }[] = [];
-    const test = async (hs: Hunk[], fail: (sign: string) => void) => {
+    const test = async (hs: Hunk[], fail: (sign: string) => void, found = causes) => {
       const after = await attempt(hs);
       if (after === "no time") return;
       if (after === "failed") return fail("does not run");
@@ -28,7 +28,7 @@ export async function findCauses(diffs: Difference[], hunks: Hunk[], attempt: At
       const restored = new Set([...gone].map(k => all.get(k)!).filter(d => d.at === "response.status" || d.at === "outcome").map(d => d.step));
       const added = after.filter(d => !all.has(diffKey(d)) && !restored.has(d.step)).map(diffKey).sort();
       if (added.length) return fail(added.join("\n"));
-      if (gone.size) causes.push({ hunks: hs, gone });
+      if (gone.size) found.push({ hunks: hs, gone });
     };
     await parallel(hunks.map(h => () => test([h], sign => linked.push({ hunks: [h], sign }))));
     const left: Hunk[] = [];
@@ -37,6 +37,18 @@ export async function findCauses(diffs: Difference[], hunks: Hunk[], attempt: At
       if (hs.length < 2) left.push(...hs); else await test(hs, () => left.push(...hs));
     }));
     if (left.length > 1 && left.length < hunks.length) await test(left, () => {});
+    // An edit can hide behind one already found: undoing it alone changes nothing, or breaks the request.
+    const known = [...causes], base = [...new Set(known.flatMap(c => c.hunks))], explained = new Set(known.flatMap(c => [...c.gone]));
+    const more = (c: Cause) => [...c.gone].some(k => !explained.has(k));
+    if (known.length && explained.size < all.size) await parallel(hunks.filter(h => !base.includes(h)).map(h => async () => {
+      const hit: Cause[] = [];
+      await test([...base, h], () => {}, hit);
+      if (hit.some(more)) for (const c of known) {
+        const pair: Cause[] = [];
+        await test([...c.hunks, h], () => {}, pair);
+        if (pair.some(more)) { causes.push(...pair); return; }
+      }
+    }));
   }
   // Causes that explain the same difference belong together.
   const merged: Cause[] = [];
@@ -45,8 +57,8 @@ export async function findCauses(diffs: Difference[], hunks: Hunk[], attempt: At
     const one: Cause = { hunks: [...new Set([...touching.flatMap(t => t.hunks), ...c.hunks])], gone: new Set([...touching.flatMap(t => [...t.gone]), ...c.gone]) };
     merged.splice(0, merged.length, ...merged.filter(m => !touching.includes(m)), one);
   }
-  const order = (h: Hunk) => hunks.indexOf(h);
-  const groups: Group[] = merged.map(m => ({ differences: diffs.filter(d => m.gone.has(diffKey(d))), edits: m.hunks.toSorted((a, b) => order(a) - order(b)).map(editName), strength: "proven" }));
+  const order = (h: Hunk) => hunks.indexOf(h), first = (m: Cause) => Math.min(...m.hunks.map(order));
+  const groups: Group[] = merged.toSorted((a, b) => first(a) - first(b)).map(m => ({ differences: diffs.filter(d => m.gone.has(diffKey(d))), edits: m.hunks.toSorted((a, b) => order(a) - order(b)).map(editName), strength: "proven" }));
   // Anything unexplained stays separate: same effect on the same requests, cause unknown.
   const rest = diffs.filter(d => !merged.some(m => m.gone.has(diffKey(d))));
   const effects = [...Map.groupBy(rest, d => `${general(d.at)} ${d.kind}`).values()];

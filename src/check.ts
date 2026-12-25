@@ -8,7 +8,7 @@ import { compareRuns, compareTrees, diffKey, learnNoise, ruleOutChance, stableDi
 import { CONFIG_FILE, mergeRequests, openapiRoutes, parseConfig, parseRequests } from "./config.ts";
 import { isNodeCode, readCoverage, type Coverage } from "./coverage.ts";
 import { Repo, revert, type Hunk } from "./git.ts";
-import { pool } from "./proc.ts";
+import { pool, sleep } from "./proc.ts";
 import { Request, situations } from "./request.ts";
 import { replay, sameShape } from "./replay.ts";
 import { type Database, Sandbox } from "./sandbox.ts";
@@ -18,7 +18,7 @@ export interface Options { cwd: string; base?: string; head?: string; task?: str
 // Each run is a database copy, a gate and an app. Leave room for the rest of the machine.
 const PARALLEL = Math.max(2, Math.min(6, Math.floor(availableParallelism() / 2)));
 const isDoc = (f: string) => /\.(md|mdx|txt|rst|png|jpe?g|gif|svg)$/i.test(f) || /(^|\/)(LICENSE|\.gitignore|\.github\/.*|\.gitlab-ci\.yml)$/.test(f);
-const isTest = (f: string) => /(^|\/)(tests?|__tests__|spec)\//.test(f) || /\.(test|spec)\.[^/]+$/.test(f);
+export const isTest = (f: string) => /(^|\/)(tests?|__tests__|spec)\//.test(f) || /\.(test|spec)\.[^/]+$|(^|\/)(tests?_[^/]*|conftest)\.py$|_test\.(py|go)$/.test(f);
 
 export async function check(o: Options): Promise<Result> {
   const started = Date.now(), say = o.progress ?? (() => {}), gaps: Gap[] = [], gap = (rank: number, text: string) => { if (!gaps.some(g => g.text === text)) gaps.push({ rank, text }); };
@@ -73,10 +73,11 @@ export async function check(o: Options): Promise<Result> {
     const cleanup: Promise<void>[] = [];
     const files = [...new Set(hunks.map(h => h.file))].filter(isNodeCode);
     let lineUp = false;
-    const once = async (which: string, image: string, db: Database | null, cover?: (c: Coverage | null) => void): Promise<Recording> => {
+    const once = async (which: string, image: string, db: Database | null, cover?: (c: Coverage | null) => void, later = 0): Promise<Recording> => {
       const app = await box.startApp(image, db && (await box.createDatabase(db)));
       try {
         await app.ready(which);
+        await sleep(later);
         const r = await replay(app, steps, config.timeoutMs, lineUp);
         if (cover) cover(files.length ? await readCoverage(app, files, join(tmp, `cov-${which}`)) : null);
         return r;
@@ -85,7 +86,8 @@ export async function check(o: Options): Promise<Result> {
     say(`Replaying ${steps.length} requests on both versions`);
     let oldCover: Coverage | null = null, newCover: Coverage | null = null;
     const old = (c?: (x: Coverage | null) => void) => () => once("old", oldImage, oldDb, c), fresh = (c?: (x: Coverage | null) => void) => () => once("new", newImage, newDb, c);
-    const five = async () => (await pool(PARALLEL, [old(c => (oldCover = c)), old(), old(), fresh(c => (newCover = c)), fresh()])) as [Recording, Recording, Recording, Recording, Recording];
+    // One old run starts later. Otherwise a time saved in whole seconds looks like a fixed value.
+    const five = async () => (await pool(PARALLEL, [old(c => (oldCover = c)), () => once("old", oldImage, oldDb, undefined, 2000), old(), fresh(c => (newCover = c)), fresh()])) as [Recording, Recording, Recording, Recording, Recording];
     let runs = await five();
     // One row more or fewer in the new version shifts every later ID, which would look like changes everywhere.
     if (runs[0].counters.some((c, i) => i > 0 && c !== runs[3].counters[i])) {
@@ -144,7 +146,7 @@ export async function check(o: Options): Promise<Result> {
     };
     const steady = diffs.filter(d => d.kind !== "inconsistent");
     const groups = steady.length ? await findCauses(steady, inBuild, attempt, jobs => pool(PARALLEL, jobs)) : [];
-    if (late) gap(6, "ran out of time looking for causes; raise cause_seconds for more");
+    if (late) gap(1, "ran out of time looking for causes; raise cause_seconds for more");
     for (const ds of Map.groupBy([...extra, ...diffs.filter(d => d.kind === "inconsistent")], d => (d.kind === "inconsistent" ? "inconsistent" : d.step)).values()) groups.push({ differences: ds, edits: [], strength: "unknown" });
 
     await Promise.all(cleanup);
