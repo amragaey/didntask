@@ -77,10 +77,17 @@ test("causes: undoing a guarded rule may show another found change, but not brea
   const g = await findCauses([link, invite, expiry], [hunk(20), hunk(1), hunk(5), hunk(9)], async hs => answer(hs.map(h => h.newStart)), all);
   assert.deepEqual(g.map(q => [q.edits, q.differences.length]), [[["a.ts:20"], 1], [["a.ts:1", "a.ts:5"], 2]]);
 });
+test("causes: edits of one file that only work together point at the file", async () => {
+  const x = d("s/1", "response.body.x"), y = d("s/2", "response.body.y"), four = [1, 5, 9, 20].map(hunk), other = { ...hunk(3), file: "b.ts" };
+  const only = await findCauses([x, y], four, async () => "failed", all);
+  assert.deepEqual(only.map(q => [q.edits, q.differences.length]), [[["a.ts (all 4 edits)"], 2]]);
+  const two = await findCauses([x, y], [...four, other], async hs => (hs.length === 4 && hs.every(h => h.file === "a.ts") ? [y] : "failed"), all);
+  assert.deepEqual(two.map(q => [q.edits, q.strength]), [[["a.ts (all 4 edits)"], "proven"], [[], "unknown"]]);
+});
 test("causes: when nothing can be put back, the cause stays unknown and nothing is dropped", async () => {
   const x = d("s/1", "response.body.x"), y = d("s/2", "response.body.y");
   for (const answer of ["failed", "no time"] as const) {
-    const g = await findCauses([x, y], [hunk(1), hunk(5)], async () => answer, all);
+    const g = await findCauses([x, y], [hunk(1), { ...hunk(5), file: "b.ts" }], async () => answer, all);
     assert.equal(g.flatMap(q => q.differences).length, 2);
     assert.ok(g.every(q => q.strength === "unknown" && !q.edits.length));
   }

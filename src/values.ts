@@ -57,7 +57,10 @@ export function equivalent(a: Json, b: Json, pairing: Pairing, clock: Clock): bo
   });
 }
 
+// A measured amount, such as "00:00:00.0529" or "0.0529". Its length changes by chance, so it is never a code.
+const MEASURED = /^-?(?:\d+:\d\d:\d\d(?:\.\d+)?|\d+\.\d+)$/;
+
 /** A random-looking code that is not a UUID, such as "ref_9fK2mQ7x". */
 export function opaque(a: Json, b: Json): boolean {
-  return typeof a === "string" && typeof b === "string" && a.length >= 8 && a.length === b.length && !/\s/.test(a + b) && /\d/.test(a + b);
+  return typeof a === "string" && typeof b === "string" && a.length >= 8 && a.length === b.length && !MEASURED.test(a) && !/\s/.test(a + b) && /\d/.test(a + b);
 }
