@@ -169,6 +169,8 @@ didntask check --task "Add a currency to refunds"  # on the branch with the chan
 didntask show C1                                   # the evidence for one change
 ```
 
+**What goes in `--task`?** The message you gave your agent, word for word. The commits show *what* changed, but not which part you wanted. didntask looks for the name of each difference in your words: `currency` is there, a changed `status` isn't. Don't let the agent write it, or its extra change could look requested. Without `--task` you still see every difference, all marked "for you to judge".
+
 <details>
 <summary><strong>didntask.yml</strong>: how to start your app</summary>
 
