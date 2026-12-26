@@ -32,7 +32,7 @@ export interface Effect { text: string; requests: number; weight: number }
 export function effects(c: Change): Effect[] {
   const weight = (d: Difference) => (d.kind === "added" && d.at.startsWith("response.body") ? 5 : d.at === "outcome" || d.at === "response.status" ? 0 : d.at.startsWith("response.body") || d.step === "settings" || d.step === "schema" ? 1 : d.at.startsWith("calls") ? 2 : 4);
   const first = c.differences[0]?.step;
-  return [...Map.groupBy(c.differences, describe)].map(([text, ds]) => ({ text, requests: new Set(ds.map(d => d.step)).size, weight: Math.min(...ds.map(d => weight(d) + (d.step === first || d.at.startsWith("calls") || weight(d) === 0 ? 0 : 6))) })).sort((a, b) => a.weight - b.weight);
+  return [...Map.groupBy(c.differences, describe)].map(([text, ds]) => ({ text, requests: new Set(ds.map(d => d.step)).size, weight: Math.min(...ds.map(d => weight(d) + (d.step === first || d.at.startsWith("calls") ? 0 : weight(d) === 0 ? 3 : 6))) })).sort((a, b) => a.weight - b.weight);
 }
 
 export function exitCode(r: Result): number {
