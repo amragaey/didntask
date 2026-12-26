@@ -5,6 +5,7 @@ import pg from "pg";
 import type { Config } from "./config.ts";
 import { parseChange } from "./decoding.ts";
 import { GATE_CONTROL, GATE_SCRIPT, GATE_SERVICES } from "./gate.ts";
+import { PYTHON_DIR } from "./python.ts";
 import { must, run, sleep } from "./proc.ts";
 import { CouldNotCheck, type Call, type Json, type Obj, type Write } from "./types.ts";
 
@@ -33,6 +34,8 @@ export class Sandbox {
   /** False on Docker before 28, where a sealed network can still reach services on this computer. */
   hostIsolated = true;
   private queue: Promise<unknown> = Promise.resolve();
+  /** A folder that goes into the app's container to note which Python lines run. */
+  pythonProbe: string | null = null;
 
   constructor(config: Config, id?: string) { this.config = config; if (id) this.id = id; }
   private name(part: string) { return `didntask-${this.id}-${part}`; }
@@ -140,7 +143,7 @@ export class Sandbox {
   }
   private appEnv(db: Database | null): string[] {
     const e: Record<string, string> = { ...this.config.app.env, TZ: "UTC" };
-    if (db && this.config.database) e[this.config.database.env] = `postgres://${db.user}:${db.password}@database:5432/${db.name}`;
+    if (db && this.config.database) e[this.config.database.env] = `${this.config.database.scheme}://${db.user}:${db.password}@database:5432/${db.name}`;
     this.config.services.forEach((s, i) => (e[s.env] = `http://outside:${GATE_SERVICES + i}`));
     e.NODE_V8_COVERAGE = COVERAGE_DIR;
     e.NODE_OPTIONS = [e.NODE_OPTIONS, NODE_PRELOAD].filter(Boolean).join(" ");
@@ -160,7 +163,14 @@ export class Sandbox {
       for (const { t } of tables) await reader.query(`ALTER TABLE ${t} REPLICA IDENTITY FULL`);
       await reader.query("SELECT pg_create_logical_replication_slot($1,'test_decoding')", [slot]);
     }
-    await this.make("The app container did not start.", "run", "-d", "--name", app, ...this.label, "--network", net, "--network-alias", "app", "--dns", ip, "--security-opt", "no-new-privileges", "--pids-limit", "512", "--memory", "2g", ...this.appEnv(db), image, ...(this.config.app.command ? ["sh", "-c", this.config.app.command] : []));
+    const probe: string[] = [];
+    if (this.pythonProbe) {
+      const theirs = this.config.app.env.PYTHONPATH ?? /^PYTHONPATH=(.*)$/m.exec(await docker("Could not read the app image.", "inspect", "-f", "{{range .Config.Env}}{{println .}}{{end}}", image))?.[1];
+      probe.push("-e", `PYTHONPATH=${[`/${PYTHON_DIR}`, theirs].filter(Boolean).join(":")}`);
+    }
+    await this.make("The app container did not start.", "create", "--name", app, ...this.label, "--network", net, "--network-alias", "app", "--dns", ip, "--security-opt", "no-new-privileges", "--pids-limit", "512", "--memory", "2g", ...this.appEnv(db), ...probe, image, ...(this.config.app.command ? ["sh", "-c", this.config.app.command] : []));
+    if (this.pythonProbe) await docker("Could not prepare the app container.", "cp", this.pythonProbe, `${app}:/`);
+    await docker("The app container did not start.", "start", app);
     return new App(this, { app, gate, net, url: `http://127.0.0.1:${port}`, token, reader, slot });
   }
 

@@ -2,6 +2,7 @@ import type { Json } from "./types.ts";
 
 // IDs and dates that can sit inside a longer string, such as "/refunds/<uuid>".
 const TOKEN = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d(?::?\d\d)?)?/gi;
+export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const YEARS = 20 * 365 * 864e5;
 export const TIME_TOLERANCE_MS = 2000;
 

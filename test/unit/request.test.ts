@@ -13,6 +13,20 @@ test("a new field the request names is asked for, wherever it shows up", () => {
   assert.equal(label("add the expiry dates: expires at", d("response.body.expires_at")), "asked" );
   assert.equal(label("Show each order's id", d("response.body.orderId")), "asked");
 });
+test("a new message the request quotes is for the developer to judge, any other message is not mentioned", () => {
+  const to = (now: string) => d("response.body.detail", "changed", now, "Data conflict"), task = 'Return "Schedule slugs must be unique" for a duplicate';
+  assert.equal(label(task, to("Schedule slugs must be unique within a deployment.")), "unclear");
+  assert.equal(label(task, to("Something went wrong")), "unasked");
+});
+test("a new error the request describes is for the developer to judge, any other new error is not mentioned", () => {
+  const to = (old: number, now: number, text: string) => [d("response.status", "changed", now, old), d("response.body", "changed", { message: text }, { id: 1 }), d("writes.watches.insert[0]", "removed", null, { id: 1 })];
+  assert.equal(label("Return 422 instead of 500 when dates overflow", ...to(500, 422, "bad")), "unclear");
+  assert.equal(label("Return 422 instead of 500 when dates overflow", ...to(201, 422, "bad")), "unasked");
+  assert.equal(label("Reject broken templates in the url", ...to(201, 400, "Invalid template syntax")), "unclear");
+  assert.equal(label("Reject broken templates in the url", ...to(201, 400, "Title is too long")), "unasked");
+  assert.equal(label("Add templates to the url", ...to(201, 400, "Invalid template syntax")), "unasked");
+  assert.equal(label("Reject broken templates in the url", ...to(201, 400, "Invalid template syntax"), d("writes.logs.insert[0]", "added", { id: 2 })), "unasked");
+});
 test("anything the request doesn't name is not", () => {
   assert.equal(label("Add a currency field to refunds", STATUS), "unasked");
   assert.equal(label("Add a currency field to refunds", CURRENCY, STATUS), "unasked");

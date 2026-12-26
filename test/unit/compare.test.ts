@@ -34,6 +34,13 @@ test("an id that points at the wrong record is reported", () => {
   assert.deepEqual(diff(old, old), []);
   assert.equal(diff(old, bad).length, 1);
 });
+test("entries stored under a random id are paired: quiet when the same, reported when one changes or is gone", () => {
+  const f = (titles: string[]) => (_: number, n: number) => [{ watches: Object.fromEntries(titles.map((title, i) => [uuid(n * 100 + (n % 2 ? i : 9 - i)), { title }])) }];
+  assert.deepEqual(diff(f(["a", "b"]), f(["a", "b"])), []);
+  assert.deepEqual(diff(f(["a", "b"]), f(["a", "c"])), ["s/1 response.body.watches[1].value.title changed"]);
+  assert.equal(diff(f(["a", "b"]), f(["a"])).length, 1);
+  assert.equal(diff(f(["a"]), f([])).length, 1);
+});
 test("an expiry that moves from 30 to 3 days is reported although it differs on every run", () => {
   const f = (days: number) => (t: number) => [{ expiresAt: iso(t + days * DAY + 4) }];
   assert.deepEqual(diff(f(30), f(30)), []);

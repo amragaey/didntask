@@ -137,6 +137,7 @@ app:
   health: /health
 database:                       # leave out if there is none
   env: DATABASE_URL
+  scheme: postgresql            # or your driver's own, such as postgresql+asyncpg
   schema: schema.sql            # or migrate: npm run migrate
   seed: seed.sql                # invented data only
 services:                       # outside services get a stand-in
@@ -192,7 +193,7 @@ It compares with the pull request's title, or with `task:` if you set it. The ch
 ## Limits
 
 - **It only sees what your requests trigger.** It also can't tell whether a new feature is right, only what changed around it. Use it next to your review, not instead of it.
-- **HTTP JSON APIs only**, tested with Node and Python apps. PostgreSQL is the only database it watches. Listing code that never ran works for Node apps only.
+- **HTTP JSON APIs only**, tested with Node and Python apps. PostgreSQL is the only database it watches. Listing changed lines that never ran works for Node and Python 3.12+.
 - **One request at a time**, so race conditions stay invisible.
 - **macOS and Linux.** Windows is untested.
 

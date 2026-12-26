@@ -3,13 +3,16 @@ import { SourceMap } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { pool } from "./proc.ts";
+import { isPythonCode, readNotes } from "./python.ts";
 import type { App } from "./sandbox.ts";
 
 interface Script { url: string; functions: { ranges: { startOffset: number; endOffset: number; count: number }[] }[] }
 /** Source file -> line -> the first piece of code on it that never ran. */
 export type NeverRan = Map<string, Map<number, string>>;
-export interface Coverage { loaded: Set<string>; neverRan: NeverRan }
+export interface Coverage { node: boolean; python: boolean; loaded: Set<string>; neverRan: NeverRan }
 
+/** Whether this file's language gave coverage. */
+export const covers = (c: Coverage | null, f: string) => Boolean(c && (isNodeCode(f) ? c.node : isPythonCode(f) && c.python));
 export const isNodeCode = (f: string) => /\.[cm]?[jt]sx?$/.test(f) && !/\.d\.[cm]?ts$/.test(f);
 
 /** Paints ranges from the widest to the narrowest, so inner counts win. */
@@ -20,17 +23,19 @@ export function unrun(length: number, script: Script): Uint8Array {
 }
 
 /** Works out which lines of the project's own files never ran. Null if the app gave no coverage. */
-export async function readCoverage(app: App, files: string[], tmp: string): Promise<Coverage | null> {
+export async function readCoverage(app: App, changed: string[], tmp: string): Promise<Coverage | null> {
   await mkdir(tmp, { recursive: true });
   if (!(await app.coverage(join(tmp, "cov")))) return null;
   const names = await readdir(join(tmp, "cov")).catch(() => []);
   const scripts = new Map<string, Script[]>();
-  for (const n of names) {
+  for (const n of names) if (n.endsWith(".json")) {
     const data = JSON.parse(await readFile(join(tmp, "cov", n), "utf8").catch(() => "{}")) as { result?: Script[] };
     for (const s of data.result ?? []) if (s.url.startsWith("file:///") && !s.url.includes("/node_modules/")) scripts.set(s.url, [...(scripts.get(s.url) ?? []), s]);
   }
-  if (!scripts.size) return null;
-  const out: Coverage = { loaded: new Set(), neverRan: new Map() };
+  const files = changed.filter(isNodeCode), notes = readNotes(await readFile(join(tmp, "cov", "python.txt"), "utf8").catch(() => ""));
+  const out: Coverage = { node: scripts.size > 0, python: notes !== null, loaded: new Set(), neverRan: new Map() };
+  for (const [f, lines] of notes ?? []) { out.loaded.add(f); out.neverRan.set(f, new Map(lines.map(n => [n, ""]))); }
+  if (!scripts.size) return notes ? out : null;
   const owner = (path: string) => files.filter(f => path.endsWith("/" + f) || f.endsWith("/" + path.replace(/^(\.\.?\/)+/, "").replace(/^\//, "")) || f === path.replace(/^(\.\.?\/)+/, "")).sort((a, b) => b.length - a.length)[0];
   const direct = [...scripts.keys()].filter(u => owner(fileURLToPath(u)));
   // Built apps (dist/*.js) need their source maps; copy everything only when a changed file wasn't loaded directly.
