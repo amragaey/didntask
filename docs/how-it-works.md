@@ -130,12 +130,12 @@ The words should be yours. An agent that writes its own `--task` could describe 
 
 ## What it admits it didn't check
 
-- **Changed lines that never ran.** Node and Python 3.12+ can report which lines ran. For other languages the card says "unknown".
+- **Changed lines that never ran.** Node and Python 3.12+ can report which lines ran. For other languages, and for built code without a source map, the card says "unknown".
 - **Routes no request reached**, if you have an OpenAPI file.
 - **Values that vary** too much to compare.
 - **Setup files that aren't committed** or that the change itself brought along. Settings normally come from the old version, so a change can't loosen its own check.
 
-`didntask show` prints the full list. Known mistakes in this part: [#51](https://github.com/amragaey/didntask/issues/51).
+`didntask show` prints the full list.
 
 ## Exit codes
 

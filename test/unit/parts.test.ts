@@ -38,7 +38,10 @@ test("saved values are filled in, and a missing one is noticed", () => {
   assert.equal(fill("/refunds/{other}", saved), undefined);
 });
 test("routes", () => {
-  assert.deepEqual(openapiRoutes("paths: { /a: { get: {}, parameters: [] }, '/a/{id}': { post: {} } }"), ["GET /a", "POST /a/{id}"]);
+  assert.deepEqual(openapiRoutes("paths: { /a: { get: {}, parameters: [] }, '/a/{id}': { post: {} } }").map(r => `${r.method} ${r.path}`), ["GET /a", "POST /a/{id}"]);
+  const bases = (s: string) => openapiRoutes(`{ ${s}, paths: { /a: { get: {} } } }`)[0]!.bases;
+  assert.deepEqual(bases("servers: [{ url: '{address}/api/v1', variables: { address: { default: 'https://x.example' } } }, { url: /v2/ }]"), ["/api/v1", "/v2"]);
+  assert.deepEqual(bases("basePath: /old"), ["/old"]);
   assert.ok(sameRoute("/a/{id}", "/a/5?x=1") && !sameRoute("/a/{id}", "/a") && !sameRoute("/a", "/b"));
 });
 test("coverage: inner ranges win over outer ones", () => {

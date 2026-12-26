@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { check } from "../../src/check.ts";
 import { must } from "../../src/proc.ts";
 import type { Result } from "../../src/types.ts";
-import { count, texts } from "./helpers.ts";
+import { compare, count, swap, texts } from "./helpers.ts";
 
 type Files = Record<string, string>;
 async function versions(old: Files, now: Files): Promise<Result> {
@@ -67,4 +67,18 @@ http.createServer((_, res) => res.end(JSON.stringify({ a, b, expires: new Date(M
   }, { "app.js": js(2, 2) });
   assert.deepEqual(texts(r), [["a: 1 -> 2"], ["b: 1 -> 2"]]);
   assert.deepEqual(r.changes.map(c => c.cause.edits), [["app.js:2"], ["app.js:5"]]);
+});
+test("a changed file that isn't seen running: unknown in a built app, never loaded in a plain one", async () => {
+  const unused = (d: string) => writeFile(join(d, "src/unused.ts"), "export const unused = 1;\n");
+  const [plain, built] = await Promise.all([
+    compare("hidden-approval", unused),
+    compare("hidden-approval", async d => {
+      await unused(d);
+      await swap(d, "Dockerfile", "USER node", `RUN mkdir dist && node -e "const f=require('fs');f.writeFileSync('dist/main.js',require('module').stripTypeScriptTypes(f.readFileSync('src/server.ts','utf8')))"\nUSER node`);
+      await swap(d, "Dockerfile", "src/server.ts\"]", "dist/main.js\"]");
+    }),
+  ]);
+  const about = (r: Result) => r.gaps.map(g => g.text).filter(t => /never loaded|whether the changed lines ran/.test(t));
+  assert.deepEqual(about(plain), ["src/unused.ts: never loaded by the app"]);
+  assert.equal(about(built).length, 1); assert.match(about(built)[0]!, /unknown, the app runs built code/);
 });

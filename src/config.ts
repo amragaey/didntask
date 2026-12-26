@@ -115,9 +115,15 @@ export function mergeRequests(base: Step[] | null, head: Step[] | null): Step[] 
   return out;
 }
 
-/** "GET /refunds/{id}" lines from an OpenAPI file. */
-export function openapiRoutes(text: string): string[] {
+/** The routes in an OpenAPI file, and the paths they may start with, such as "/api/v1". */
+export function openapiRoutes(text: string): { method: string; path: string; bases: string[] }[] {
   const doc = yaml(text, "openapi file");
   if (!isObj(doc) || !isObj(doc.paths)) return bad("the openapi file has no paths");
-  return Object.entries(doc.paths).flatMap(([p, ops]) => isObj(ops) ? Object.keys(ops).filter(m => /^(get|post|put|patch|delete)$/.test(m)).map(m => `${m.toUpperCase()} ${p}`) : []);
+  const servers = [...(Array.isArray(doc.servers) ? doc.servers : []), { url: doc.basePath }].filter(isObj);
+  const bases = servers.flatMap(({ url, variables: v }) => {
+    if (typeof url !== "string") return [];
+    const filled = url.replace(/\{([^}]+)\}/g, (_, n: string) => { const x = isObj(v) ? v[n] : undefined; return isObj(x) ? String(x.default ?? "") : ""; });
+    try { return [new URL(filled, "http://app").pathname.replace(/\/+$/, "")]; } catch { return []; }
+  });
+  return Object.entries(doc.paths).flatMap(([p, ops]) => isObj(ops) ? Object.keys(ops).filter(m => /^(get|post|put|patch|delete)$/.test(m)).map(m => ({ method: m.toUpperCase(), path: p, bases })) : []);
 }
