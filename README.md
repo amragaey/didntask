@@ -24,6 +24,7 @@
   <a href="#install">Install</a> &middot;
   <a href="#why">Why</a> &middot;
   <a href="#how-it-works">How it works</a> &middot;
+  <a href="docs/how-it-works.md">Technical guide</a> &middot;
   <a href="#use-it-on-your-api">Your API</a> &middot;
   <a href="#limits">Limits</a> &middot;
   <a href="#faq">FAQ</a>
@@ -34,6 +35,17 @@
 </p>
 
 Your agent says it added a currency field. The tests are green. didntask runs your API **before and after** the change with the same requests, and shows what else is different: responses, database writes and calls to other services. Then it proves which lines did it.
+
+**It's a command-line tool, not a prompt.** Ordinary code runs both versions in Docker and compares what they really do. No AI model, no API key. The skill only teaches your agent when to run it, and it works just as well without an agent.
+
+Use it to:
+
+- **catch extra changes** before you merge what your agent wrote
+- **check a refactor** that shouldn't change any behavior
+- **find the exact lines** behind a difference, proven by undoing them
+- **check every pull request** with the [GitHub Action](#on-pull-requests)
+
+It works with HTTP APIs that answer in JSON. [How it works, with diagrams](docs/how-it-works.md).
 
 ## Install
 
@@ -143,6 +155,8 @@ The third number is the price of matching names instead of guessing. Most misses
 | **Your request names this** | Only new fields, all named by you. The value is not judged |
 
 It matches names, not meaning: "add an expiry" doesn't match `expiresAt`. It errs towards showing you too much.
+
+Want the details? The [technical guide](docs/how-it-works.md) shows what is recorded, how the containers are sealed, how noise is told from change, and how a cause is proven.
 
 ## Use it on your API
 
