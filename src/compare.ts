@@ -8,8 +8,9 @@ import { equivalent, opaque, Pairing, UUID, type Clock } from "./values.ts";
  * "code": a random code must stand for the same thing everywhere.
  * "order": list items are matched, their order is not checked.
  * "ignored": nothing is checked, so the card must say so.
+ * "count": a list whose number of items varies too.
  */
-export type NoiseRule = "moment" | "code" | "order" | "ignored";
+export type NoiseRule = "moment" | "code" | "order" | "ignored" | "count";
 export type Noise = Map<string, NoiseRule>; // key: step id + general path
 
 const isObj = (v: Json | undefined): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -53,7 +54,9 @@ function walk(a: Json | undefined, b: Json | undefined, at: string, c: Ctx, unor
 
 /** How different two list items are, ignoring values that only differ by random ID or time. */
 function cost(a: Json, b: Json, at: string, c: Ctx): number {
-  if (isObj(a) && isObj(b) && "id" in a && "id" in b && a.id !== b.id && !c.noise.has(noiseKey(c.step, `${at}.id`)) && !equivalent(a.id!, b.id!, c.pairing.clone(), c.clock)) return Infinity;
+  // While learning, random IDs that aren't UUIDs may still stand for each other.
+  const maybe = (x: Json, y: Json) => c.learn && opaque(x, y) && c.pairing.clone().match(x as string, y as string);
+  if (isObj(a) && isObj(b) && "id" in a && "id" in b && a.id !== b.id && !c.noise.has(noiseKey(c.step, `${at}.id`)) && !equivalent(a.id!, b.id!, c.pairing.clone(), c.clock) && !maybe(a.id!, b.id!)) return Infinity;
   const pairing = c.pairing.clone(), noise: Noise = new Map(c.noise);
   let n = 0;
   const count = (x: Json | undefined, y: Json | undefined, p: string): void => {
@@ -63,7 +66,7 @@ function cost(a: Json, b: Json, at: string, c: Ctx): number {
     if (x === y) return;
     if (x === undefined || y === undefined) { n += 1; return; }
     if (equivalent(x, y, pairing, c.clock)) return;
-    if (noise.get(noiseKey(c.step, p)) === "code" && opaque(x, y) && pairing.match(x as string, y as string)) return;
+    if ((c.learn || noise.get(noiseKey(c.step, p)) === "code") && opaque(x, y) && pairing.match(x as string, y as string)) return;
     n += 1;
   };
   count(a, b, at);
@@ -97,6 +100,12 @@ function walkList(a: Json[], b: Json[], at: string, c: Ctx, unordered: boolean):
     const key = noiseKey(c.step, at) + " order";
     if (c.learn) c.noise.set(key, "order");
     else if (!c.noise.has(key)) c.out.push({ step: c.step, at, kind: "order", old: null, new: null });
+  }
+  // Items that can't be compared can still be counted.
+  if (a.length !== b.length) {
+    const key = noiseKey(c.step, at) + " count";
+    if (c.learn) c.noise.set(key, "count");
+    else if (!c.noise.has(key) && c.noise.get(noiseKey(c.step, `${at}[*]`)) === "ignored") c.out.push({ step: c.step, at: `${at}.length`, kind: "changed", old: a.length, new: b.length });
   }
   for (const [i, j] of pairs) walk(a[i], b[j], `${at}[${i}]`, c);
   let extra = 0;

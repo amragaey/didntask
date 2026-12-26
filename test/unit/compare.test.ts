@@ -98,3 +98,16 @@ test("a stopwatch value is not taken for a random code when its length happened 
   assert.deepEqual(diff(old, () => [{ took: "00:00:00.05291", ref: "ref_7hC4pT5w" }]), []);
   assert.equal(diff(old, () => [{ took: "00:00:00.05291", ref: "none" }]).length, 1);
 });
+test("list items with random text IDs are compared, and one item fewer is found", () => {
+  const code = (n: number, i: number) => `c${(n * 7919 + i * 104729).toString(36).padStart(9, "0")}x${i}${n}`;
+  const tags = (n: number, ...names: string[]) => [{ tags: names.map((name, i) => ({ id: code(n, i), name })) }];
+  assert.deepEqual(diff((_, n) => tags(n, "paper", "lantern"), (_, n) => tags(n, "paper", "lantern")), []);
+  assert.match(diff((_, n) => tags(n, "paper", "lantern"), (_, n) => tags(n, "lantern")).join(), /tags\[0\] removed/);
+  assert.match(diff((_, n) => tags(n, "paper", "lantern"), (_, n) => tags(n, "paper", "torch")).join(), /name changed/);
+});
+test("items that can't be compared are still counted, unless their number varies too", () => {
+  const list = (n: number, size: number) => [{ list: Array.from({ length: size }, (_, i) => `${"ab".repeat(n)} ${i} word`) }];
+  assert.deepEqual(diff((_, n) => list(n, 2), (_, n) => list(n, 2)), []);
+  assert.deepEqual(diff((_, n) => list(n, 2), (_, n) => list(n, 1)), ["s/1 response.body.list.length changed"]);
+  assert.deepEqual(diff((_, n) => list(n, n), (_, n) => list(n, 5)), []);
+});

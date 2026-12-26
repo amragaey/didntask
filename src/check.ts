@@ -142,6 +142,7 @@ export async function check(o: Options): Promise<Result> {
       const st = o1.steps[i]!.status;
       if (changed.has(q.id)) q.result = "changed";
       else if (steps[i]!.expect === undefined && st !== null && st >= 400) { q.result = "same_error"; q.why = `both versions answered ${st}; add "expect: ${st}" if that is right`; }
+      else if ([...noise].some(([key, rule]) => rule === "ignored" && key.startsWith(`${q.id} `))) q.result = "partly";
     });
 
     say(diffs.length ? "Finding what caused each difference" : "Listing what was not checked");
