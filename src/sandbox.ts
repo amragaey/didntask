@@ -79,9 +79,9 @@ export class Sandbox {
   }
   async logs(name: string): Promise<string> { const r = await run("docker", ["logs", "--tail", "40", name]); return (r.out + r.err).trim(); }
 
-  async build(dir: string, tag: string): Promise<string> {
-    const image = this.name(tag), { dockerfile, context } = this.config.app;
-    await this.track(() => must(`The ${tag} version did not build.`, "docker", ["build", "-q", ...this.label, "-t", image, "-f", join(dir, dockerfile), join(dir, context)], { timeoutMs: 600_000, env: buildEnv(dir) }));
+  async build(dir: string, tag: string, minutes = 10): Promise<string> {
+    const image = this.name(tag), { dockerfile, target, context } = this.config.app;
+    await this.track(() => must(`The ${tag} version did not build.`, "docker", ["build", "-q", ...this.label, "-t", image, "-f", join(dir, dockerfile), ...(target ? ["--target", target] : []), join(dir, context)], { timeoutMs: minutes * 60_000, env: buildEnv(dir) }));
     return image;
   }
 
@@ -189,6 +189,9 @@ export class Sandbox {
   }
 }
 
+/** An app that downloads something when it starts can't work here, and its own message rarely says why. */
+export const offline = (log: string) => (/ENOTFOUND|EAI_AGAIN|ENETUNREACH|fetch failed|could not resolve host|name resolution/i.test(log) ? `${log}\n\nThe app runs without internet here. If it downloads something when it starts, do that in the Dockerfile, and start the app directly instead of through npx, pnpm or corepack.` : log);
+
 interface Parts { app: string; gate: string; net: string; url: string; token: string; reader: pg.Client | null; slot: string | null }
 
 export class App {
@@ -212,10 +215,10 @@ export class App {
     for (let i = 0; Date.now() < end; i++) {
       const r = await this.send({ method: "GET", path: health, headers: {} }, 2000).catch(() => ({ error: "gate" }) as Sent);
       if (r.status && r.status < 500) return;
-      if (i % 5 === 4 && !(await this.running())) throw new CouldNotCheck(`The ${which} version stopped while starting.`, await this.logs());
+      if (i % 5 === 4 && !(await this.running())) throw new CouldNotCheck(`The ${which} version stopped while starting.`, offline(await this.logs()));
       await sleep(50);
     }
-    throw new CouldNotCheck(`The ${which} version did not answer on port ${port} at ${health} within ${this.box.config.startMs / 1000} seconds.`, await this.logs());
+    throw new CouldNotCheck(`The ${which} version did not answer on port ${port} at ${health} within ${this.box.config.startMs / 1000} seconds.`, offline(await this.logs()));
   }
 
   private async effects(): Promise<{ calls: Call[]; hosts: string[]; writes: Write[]; now: number }> {

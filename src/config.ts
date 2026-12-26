@@ -3,7 +3,7 @@ import { CouldNotCheck, type Json, type Obj, type Step } from "./types.ts";
 
 export interface Reply { method: string; path: string; status: number; body: Json }
 export interface Config {
-  app: { dockerfile: string; context: string; port: number; health: string; env: Record<string, string>; command: string | null };
+  app: { dockerfile: string; target: string | null; context: string; port: number; health: string; env: Record<string, string>; command: string | null };
   database: { image: string; env: string; scheme: string; schema: string[]; migrate: string | null; seed: string[] } | null;
   services: { env: string; replies: Reply[] }[];
   requests: string;
@@ -52,7 +52,7 @@ function requestLine(line: string, where: string): [string, string] {
 
 export function parseConfig(text: string): Config {
   const f = fields(yaml(text, CONFIG_FILE), "file", ["app", "database", "services", "requests", "openapi", "settle_ms", "timeout_ms", "start_seconds", "cause_seconds"]);
-  const app = fields(f.app, "app", ["dockerfile", "context", "port", "health", "env", "command"]);
+  const app = fields(f.app, "app", ["dockerfile", "target", "context", "port", "health", "env", "command"]);
   const env = fields(app.env, "app.env", Object.keys(isObj(app.env) ? app.env : {}));
   let database: Config["database"] = null;
   if (f.database) {
@@ -75,7 +75,7 @@ export function parseConfig(text: string): Config {
   });
   return {
     app: {
-      dockerfile: inside(str(app.dockerfile, "app.dockerfile", "Dockerfile"), "app.dockerfile"), context: inside(str(app.context, "app.context", "."), "app.context"),
+      dockerfile: inside(str(app.dockerfile, "app.dockerfile", "Dockerfile"), "app.dockerfile"), target: app.target ? str(app.target, "app.target") : null, context: inside(str(app.context, "app.context", "."), "app.context"),
       port: num(app.port, "app.port"), health: str(app.health, "app.health", "/"), env: Object.fromEntries(Object.entries(env).map(([k, v]) => [k, String(v)])), command: app.command ? str(app.command, "app.command") : null,
     },
     database, services, requests: inside(str(f.requests, "requests", "didntask.requests.yml"), "requests"), openapi: f.openapi ? inside(str(f.openapi, "openapi"), "openapi") : null,

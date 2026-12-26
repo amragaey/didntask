@@ -19,7 +19,7 @@ node --version && git --version && docker version --format '{{.Server.Version}}'
 
 It needs Node 22.18 or later, git, and a running Docker. If anything is missing, too old or not running, **stop**: tell the user what to install or start, and create no files. Don't install it yourself unless they ask.
 
-If your sandbox blocks Docker or `npx`, ask the user to allow the command. A blocked command is not a result.
+If a sandbox, permission or safety check blocks a command, stop there. Show the user the exact command and the reason, and let them approve it or run it themselves. Don't retry it, reword it, or go on without it. A blocked command is not a result.
 
 ## Before running
 
@@ -34,7 +34,7 @@ npx -y didntask check --task "<the user's request>"
 
 - `--task` must be the **user's own words, copied exactly**. Never your summary, plan or commit message: a change you describe there would be marked as requested. If you don't have their words, leave `--task` out.
 - The old version is the commit where the branch started. On the main branch, add `--base <commit before the change>`.
-- The first run downloads images and can take a few minutes. Later runs usually take under a minute.
+- The first run builds the app and downloads its packages. Start it once in the background. If it is still building after 5 minutes, tell the user they can keep working, and show the card when it is done. Checking on it again and again wastes their usage, and stopping it loses the download.
 
 | Exit code | Meaning |
 |---|---|
@@ -53,7 +53,7 @@ Never say the change is safe. Never edit `didntask.yml` or remove requests to ma
 ## Setup
 
 1. Run `npx -y didntask init`. It writes `didntask.yml` and `didntask.requests.yml`.
-2. Fill in both from the project: the Dockerfile, port, health address, database schema, and requests that reach the changed code. If there is no Dockerfile, write one as `didntask.Dockerfile`. Never change the app to make the check work. Include values on both sides of any limit in that code.
+2. Fill in both from the project: the Dockerfile, port, health address, database schema, and requests that reach the changed code. If the Dockerfile has several stages and the app is not the last one, set `app.target`. The app runs without internet: install everything in the Dockerfile, and start the app directly, not through `npx`, `pnpm` or `corepack`. If there is no Dockerfile, write one as `didntask.Dockerfile`. Keep the download small: in a repository with several apps, install only the packages the API needs, and copy the lock file and install before copying the code, so later builds skip the download. Never change the app, or other files such as `AGENTS.md`, to make the check work. Include values on both sides of any limit in that code.
 3. Use invented data only. Never copy customer data, secrets or a production address into these files.
 4. Show the user the files before the first run. They work before they are committed. To check a change that is already committed, add `--base <the commit before it>`.
 5. Once the check works, ask the user whether to commit them. They belong on the main branch, so that later changes can't edit their own check.

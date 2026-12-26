@@ -8,6 +8,7 @@ import { mergeRequests, openapiRoutes, parseConfig, parseRequests } from "../../
 import { unrun } from "../../src/coverage.ts";
 import { parseChange } from "../../src/decoding.ts";
 import type { Hunk } from "../../src/git.ts";
+import { offline } from "../../src/sandbox.ts";
 import { fill, sameShape } from "../../src/replay.ts";
 import type { Difference, Json, Recording, Result } from "../../src/types.ts";
 
@@ -113,4 +114,8 @@ test("runs have the same shape when only values differ, not when a request finds
   assert.equal(sameShape(run(200, { id: 3, tags: ["a"] }), run(200, { id: 1000003, tags: ["b"] })), true);
   assert.equal(sameShape(run(200, { id: 3 }), run(404, { id: 3 })), false);
   assert.equal(sameShape(run(200, [{ id: 3 }]), run(200, [])), false);
+});
+test("start errors: a failed download is explained, other errors are left alone", () => {
+  assert.match(offline("[ERROR] GET https://registry.npmjs.org/pnpm: fetch failed"), /runs without internet/);
+  assert.equal(offline("SyntaxError: oops"), "SyntaxError: oops");
 });

@@ -82,6 +82,8 @@ async function main(argv: string[]): Promise<number> {
   if (command === "check" || command === "demo") {
     const demo = command === "demo" ? await exampleRepo("hidden-approval") : null;
     if (demo) say("Example: an agent was asked to add a currency to refunds");
+    // If this run fails, "show" must not present an older result as this one.
+    for (const d of [process.cwd(), await Repo.open(process.cwd()).then(r => r.dir, () => process.cwd())]) await rm(join(d, ".didntask", "last.json"), { force: true });
     try {
       const task = demo ? "Add a currency field to refunds" : v.task;
       const r = await check({ cwd: demo ?? process.cwd(), progress: say, signal: stop.signal, ...(task ? { task } : {}), ...(v["task-from"] ? { taskFrom: v["task-from"] } : {}), ...(v.base ? { base: v.base } : {}), ...(v.head ? { head: v.head } : {}) });

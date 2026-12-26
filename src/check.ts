@@ -59,7 +59,9 @@ export async function check(o: Options): Promise<Result> {
       for (const dir of inNew ? [oldDir] : [oldDir, newDir]) await cp(join(inNew ? newDir : repo.dir, f), join(dir, f), { recursive: true });
       gap(0, inNew ? `${f} is new, so this change chose its own setup` : `${f} is not committed`);
     }
-    const [oldImage, newImage] = await Promise.all([box.build(oldDir, "old"), box.build(newDir, "new")]);
+    // The first build downloads all the app's packages, which can take most of an hour on a slow connection.
+    const since = Date.now(), waiting = setInterval(() => say(`Still building after ${Math.round((Date.now() - since) / 60_000)} minutes. You can keep working: both versions are already copied, and later runs reuse the downloads`), 120_000);
+    const [oldImage, newImage] = await Promise.all([box.build(oldDir, "old", 90), box.build(newDir, "new", 90)]).finally(() => clearInterval(waiting));
     const hunks = (await repo.hunks(base, head)).filter(h => !isDoc(h.file) && !isTest(h.file) && h.file !== CONFIG_FILE && h.file !== config.requests);
 
     const extra: Difference[] = [];

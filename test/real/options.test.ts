@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { rm, writeFile } from "node:fs/promises";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { check } from "../../src/check.ts";
@@ -24,9 +24,12 @@ test("migrate, env, command, app in a subfolder and openapi work as documented",
     await writeFile(join(dir, "api/src/migrate.ts"), migration());
     await swap(dir, "api/Dockerfile", "COPY src ./src", "COPY src ./src\nCOPY schema.sql ./");
     await swap(dir, "api/Dockerfile", '["node", "src/server.ts"]', '["false"]');
+    // The app is not the last stage, so app.target has to pick it.
+    await swap(dir, "api/Dockerfile", /^FROM (\S+)$/m, "FROM $1 AS web");
+    await writeFile(join(dir, "api/Dockerfile"), (await readFile(join(dir, "api/Dockerfile"), "utf8")) + "\nFROM scratch AS other\nCOPY --from=web /etc/hostname /\n");
     await swap(dir, `api/${app}`, "process.env.DATABASE_URL", "process.env.DB");
     await swap(dir, `api/${app}`, "out = await summary()", "out = [200, { ...(await summary())[1], mode: process.env.MODE }]");
-    await writeFile(join(dir, "didntask.yml"), `app: { dockerfile: api/Dockerfile, context: api, port: 3000, health: /health, command: node src/server.ts, env: { MODE: test } }
+    await writeFile(join(dir, "didntask.yml"), `app: { dockerfile: api/Dockerfile, target: web, context: api, port: 3000, health: /health, command: node src/server.ts, env: { MODE: test } }
 database: { env: DB, migrate: node src/migrate.ts, seed: [seed.sql] }
 services: { PAYMENTS_URL: { "POST /payouts": { status: 200, body: { ok: true } } } }
 openapi: openapi.yml
