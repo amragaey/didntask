@@ -92,7 +92,7 @@ export async function check(o: Options): Promise<Result> {
         await app.ready(which);
         await sleep(later);
         const r = await replay(app, steps, config.timeoutMs, lineUp);
-        if (cover) cover(files.length ? await readCoverage(app, files, join(tmp, `cov-${which}`)) : null);
+        if (cover) cover(files.length ? await readCoverage(app, files, join(tmp, `cov-${which}`), which === "old" ? oldDir : newDir) : null);
         return r;
       } finally { cleanup.push(app.stop().catch(() => {})); }
     };
@@ -167,7 +167,7 @@ export async function check(o: Options): Promise<Result> {
     if (!box.hostIsolated) gap(5, "services on this computer: the app could have reached them, Docker is older than version 28");
     collectGaps(gap, { steps, noise, olds, news: [n1, n2], hunks, files, oldCover, newCover, failed: skip.size });
     const spec = config.openapi ? ((await repo.read(base, config.openapi)) ?? (await repo.read(head, config.openapi))) : null;
-    if (spec) for (const route of openapiRoutes(spec)) { const [m, path] = route.split(" ") as [string, string]; if (!steps.some(s => s.method === m && sameRoute(path, s.path))) gap(3, `${route}: no request reached it`); }
+    if (spec) for (const { method, path, bases } of openapiRoutes(spec)) if (!steps.some(s => s.method === method && ["", ...bases].some(b => sameRoute(b + path, s.path)))) gap(3, `${method} ${path}: no request reached it`);
     else gap(3, "routes no request reached: unknown without an OpenAPI file");
 
     const cleaner = new Cleaner(await codeWords([oldDir, newDir], (config.database?.schema ?? []).flatMap(f => [join(oldDir, f), join(newDir, f)])));
@@ -206,10 +206,13 @@ function collectGaps(gap: (rank: number, text: string) => void, g: GapInput): vo
   const code = [...new Set(g.hunks.map(h => h.file))].filter(f => isNodeCode(f) || /\.(py|rb|go|rs|java|kt|cs|php|exs?|scala|swift)$/.test(f));
   const unknown = code.filter(f => !covers(g.newCover, f));
   if (unknown.length) gap(2, `whether the changed lines ran, in ${unknown[0]}${unknown.length > 1 ? ` and ${unknown.length - 1} more` : ""}: unknown, the app gave no coverage (works with Node and Python 3.12+)`);
+  const missed = (cover: Coverage | null, f: string) => Boolean(cover?.blind && isNodeCode(f) && !cover.loaded.has(f));
+  const built = code.filter(f => covers(g.newCover, f) && missed(g.newCover, f));
+  if (built.length) gap(2, `whether the changed lines ran, in ${built[0]}${built.length > 1 ? ` and ${built.length - 1} more` : ""}: unknown, the app runs built code without a source map for it`);
   for (const h of g.hunks) {
-    if (!g.files.includes(h.file) || !covers(g.newCover, h.file)) continue;
+    if (!g.files.includes(h.file) || !covers(g.newCover, h.file) || built.includes(h.file)) continue;
     const report = (cover: Coverage | null, start: number, count: number, old: boolean): boolean => {
-      if (!cover) return false;
+      if (!cover || missed(cover, h.file)) return false;
       if (!cover.loaded.has(h.file)) { if (count) gap(2, `${old ? "old " : ""}${h.file}: never loaded by the app`); return count > 0; }
       const lines = [...(cover.neverRan.get(h.file) ?? [])].filter(([n]) => n >= start && n < start + count).sort((a, b) => a[0] - b[0]);
       if (lines.length) gap(2, `${h.file}:${lines[0]![0]}${old ? " (removed code)" : ""}: ${lines.length > 1 ? `${lines.length} changed lines` : `${(lines[0]![1] || (old ? h.oldLines : h.newLines)[lines[0]![0] - start]!.trim()).slice(0, 40)}`} never ran`);
