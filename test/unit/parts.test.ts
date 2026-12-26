@@ -119,3 +119,7 @@ test("start errors: a failed download is explained, other errors are left alone"
   assert.match(offline("[ERROR] GET https://registry.npmjs.org/pnpm: fetch failed"), /runs without internet/);
   assert.equal(offline("SyntaxError: oops"), "SyntaxError: oops");
 });
+test("card: a request that was only partly compared is not counted as identical", () => {
+  const q = { method: "GET", path: "/" }, t = card(result({ requests: [{ id: "s/1", ...q, result: "identical" }, { id: "s/2", ...q, result: "partly" }] }), { color: false });
+  assert.match(t, /1 of 2 identical/); assert.match(t, /1 only partly compared/);
+});

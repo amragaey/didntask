@@ -69,6 +69,7 @@ export function card(r: Result, style: Style): string {
     out.push("");
   }
   row(`${count("identical")} of ${total} identical`, p.dim("for the requests that ran"), r.changes.length ? t => t : p.ok);
+  if (count("partly")) row(`${count("partly")} only partly compared`, "some values vary between runs; no other difference seen", p.warn);
   if (count("same_error")) row(`${count("same_error")} same error from both`, p.dim("may not have been tested"));
   if (failed) row(`${failed} could not be replayed`, plain(r.requests.find(q => q.result === "failed")!.why ?? ""), p.hot);
   const gaps = r.gaps.toSorted((a, b) => a.rank - b.rank);
