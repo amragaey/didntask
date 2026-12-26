@@ -37,6 +37,34 @@ Your agent says it added a currency field. The tests are green. didntask runs yo
 
 ## Install
 
+### Let your AI do it
+
+Open your project in Claude Code, Cursor, Codex or any coding agent, and paste this:
+
+````text
+Set up didntask in this project and run it once. It runs my API before and after a code change and shows me what changed that I never asked for.
+
+Do the work yourself. Only ask me for what needs a human: installing or starting something, approving a command, or committing.
+
+1. Check the tools: `node --version` (22.18 or later), `git --version`, and `docker version --format '{{.Server.Version}}'` (must print a version). If one is missing or not running, tell me the exact step for my computer, offer to do it, and wait. If your sandbox blocks a command, ask me to allow it.
+2. Add the skill: `npx -y didntask@latest install -y`. Then read `.agents/skills/didntask/SKILL.md` and follow it from here on, without a restart.
+3. Show me what it does: `npx -y didntask@latest demo`. The first run downloads images and can take a few minutes. Explain the card in two plain sentences.
+4. Check that my project fits: an HTTP API that answers in JSON and can run in Docker. If it doesn't, tell me why and stop here.
+5. Run `npx -y didntask@latest init` and fill in both files from my real code. If there is no Dockerfile, write one called `didntask.Dockerfile`. Use invented data only: never copy secrets, customer data or a production address, and never change my app to make this work.
+6. Check my latest commit that changed API code: `npx -y didntask@latest check --base <the commit before it>`. Add `--task "<my words>"` only if you have the exact words I used to ask for it. If it can't start, fix the setup files and try again. Exit code 2 means something could not be checked. That is never a pass.
+7. Finish with:
+   - the card, as printed
+   - what each change marked `!` means, in plain words, and whether I want to keep or undo it
+   - what was not checked
+   - the files you added, and whether I want them committed
+
+After that, run it whenever you change API code, before you tell me you're done.
+````
+
+It asks you before it installs or commits anything. You need Docker; if it is missing, your agent tells you how to get it.
+
+### Or do it yourself
+
 ```bash
 npx didntask install
 ```
@@ -118,7 +146,7 @@ It matches names, not meaning: "add an expiry" doesn't match `expiresAt`. It err
 
 ## Use it on your API
 
-You need a Dockerfile that starts your app. With the skill, ask your agent to "set up didntask". By hand:
+You need a Dockerfile that starts your app. Easiest: paste [the text above](#let-your-ai-do-it) into your agent. By hand:
 
 ```bash
 npm install -g didntask
@@ -154,7 +182,7 @@ services:                       # outside services get a stand-in
 scenarios:
   small refund:
     - { request: POST /refunds, body: { orderId: 1, amountCents: 2500 }, expect: 201, save: { refund: id } }
-    - GET /refunds/{refund}
+    - { request: "GET /refunds/{refund}", headers: { authorization: Bearer invented-token } }
 ```
 
 Include values on both sides of every limit in your code. A bug that no request triggers can't be seen.

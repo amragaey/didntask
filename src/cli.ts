@@ -57,7 +57,7 @@ scenarios:
   first look:
     - { request: GET /health, expect: 200 }
     # - { request: POST /orders, body: { item: 1 }, expect: 201, save: { order: id } }
-    # - GET /orders/{order}
+    # - { request: "GET /orders/{order}", headers: { authorization: Bearer invented-token } }
 `;
 
 const color = process.stdout.isTTY && !process.env.NO_COLOR;
@@ -117,7 +117,7 @@ async function main(argv: string[]): Promise<number> {
       else { await writeFile(join(dir, name), text); console.log(`${name} written`); }
     }
     if (!(await exists(join(dir, "Dockerfile")))) console.log("\nThere is no Dockerfile here. didntask needs one that starts your app; set app.dockerfile if it lives elsewhere.");
-    console.log(`\nEdit both, commit them to your main branch, then run: didntask check`);
+    console.log(`\nEdit both, then try: didntask check. Once it works, commit them to your main branch.`);
     return 0;
   }
   console.error(`Unknown command "${command}".\n\n${HELP}`);

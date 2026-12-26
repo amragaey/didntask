@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { access, cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { availableParallelism, tmpdir } from "node:os";
 import { join } from "node:path";
 import { findCauses } from "./cause.ts";
@@ -50,6 +50,15 @@ export async function check(o: Options): Promise<Result> {
     say("Building both versions");
     const oldDir = join(tmp, "old"), newDir = join(tmp, "new");
     await Promise.all([repo.export(base, oldDir), repo.export(head, newDir), box.open()]);
+    // On a first try the Dockerfile and starting data were often written just now. Lend them to both versions, and say so.
+    const has = (dir: string, f: string) => access(join(dir, f)).then(() => true, () => false);
+    for (const f of [config.app.dockerfile, ...(config.database?.seed ?? []), ...(config.database?.schema ?? [])]) {
+      if (await has(oldDir, f)) continue;
+      const inNew = await has(newDir, f);
+      if (inNew ? config.database?.schema.includes(f) : !(await has(repo.dir, f))) continue;
+      for (const dir of inNew ? [oldDir] : [oldDir, newDir]) await cp(join(inNew ? newDir : repo.dir, f), join(dir, f), { recursive: true });
+      gap(0, inNew ? `${f} is new, so this change chose its own setup` : `${f} is not committed`);
+    }
     const [oldImage, newImage] = await Promise.all([box.build(oldDir, "old"), box.build(newDir, "new")]);
     const hunks = (await repo.hunks(base, head)).filter(h => !isDoc(h.file) && !isTest(h.file) && h.file !== CONFIG_FILE && h.file !== config.requests);
 

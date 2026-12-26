@@ -46,3 +46,14 @@ openapi: openapi.yml
     assert.ok(r.gaps.some(g => g.text.startsWith("DELETE /refunds/{id}")) && !r.gaps.some(g => g.text.includes("GET /refunds:")));
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+test("a first try works when the setup files are not committed yet, and says so", async () => {
+  const dir = await exampleRepo("hidden-approval"), setup = ["Dockerfile", "seed.sql", "didntask.yml", "didntask.requests.yml"];
+  const git = (...a: string[]) => must("git", "git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...a], { cwd: dir });
+  try {
+    await git("checkout", "-qf", "main"); await git("rm", "-q", "--cached", ...setup); await git("commit", "-qm", "old");
+    await git("checkout", "-q", "change", "--", app); await git("commit", "-qm", "new");
+    const r = await check({ cwd: dir, base: "HEAD~1", task: "Add a currency field to refunds" });
+    assert.match(texts(r).flat().join("\n"), /status: pending_approval -> approved/);
+    for (const f of ["Dockerfile", "seed.sql"]) assert.ok(r.gaps.some(g => g.text === `${f} is not committed`), f);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
