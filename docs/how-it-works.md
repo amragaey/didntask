@@ -92,7 +92,7 @@ Run the same program twice and IDs, times and list order can differ. So didntask
 | Times | Their distance from the request. "Expires in 30 days" becoming "3 days" is found |
 | Random codes | Each must stand for the same thing everywhere |
 | List order | The items are matched. Their order is not checked |
-| Anything else | Nothing, and the card lists it as "varies between runs, not compared" |
+| Anything else | Nothing, except the number of items in a list. The gap list says "varies between runs, not compared", and the card counts the request as "only partly compared" |
 
 A difference counts only if **both** runs of the new version show it. If just one does, the card says that the new version gives different results for the same request.
 
@@ -135,7 +135,7 @@ The words should be yours. An agent that writes its own `--task` could describe 
 - **Values that vary** too much to compare.
 - **Setup files that aren't committed** or that the change itself brought along. Settings normally come from the old version, so a change can't loosen its own check.
 
-`didntask show` prints the full list. Known mistakes in this part: [#50](https://github.com/amragaey/didntask/issues/50) and [#51](https://github.com/amragaey/didntask/issues/51).
+`didntask show` prints the full list. Known mistakes in this part: [#51](https://github.com/amragaey/didntask/issues/51).
 
 ## Exit codes
 
