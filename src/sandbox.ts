@@ -79,9 +79,9 @@ export class Sandbox {
   }
   async logs(name: string): Promise<string> { const r = await run("docker", ["logs", "--tail", "40", name]); return (r.out + r.err).trim(); }
 
-  async build(dir: string, tag: string): Promise<string> {
-    const image = this.name(tag), { dockerfile, context } = this.config.app;
-    await this.track(() => must(`The ${tag} version did not build.`, "docker", ["build", "-q", ...this.label, "-t", image, "-f", join(dir, dockerfile), join(dir, context)], { timeoutMs: 600_000, env: buildEnv(dir) }));
+  async build(dir: string, tag: string, minutes = 10): Promise<string> {
+    const image = this.name(tag), { dockerfile, target, context } = this.config.app;
+    await this.track(() => must(`The ${tag} version did not build.`, "docker", ["build", "-q", ...this.label, "-t", image, "-f", join(dir, dockerfile), ...(target ? ["--target", target] : []), join(dir, context)], { timeoutMs: minutes * 60_000, env: buildEnv(dir) }));
     return image;
   }
 

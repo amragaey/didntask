@@ -51,14 +51,13 @@ Do the work yourself. Only ask me for what needs a human: installing or starting
 3. Show me what it does: `npx -y didntask@latest demo`. The first run downloads images and can take a few minutes. Explain the card in two plain sentences.
 4. Check that my project fits: an HTTP API that answers in JSON and can run in Docker. If it doesn't, tell me why and stop here.
 5. Run `npx -y didntask@latest init` and fill in both files from my real code. If there is no Dockerfile, write one called `didntask.Dockerfile`. Use invented data only: never copy secrets, customer data or a production address, and never change my app to make this work.
-6. Check my latest commit that changed API code: `npx -y didntask@latest check --base <the commit before it>`. Add `--task "<my words>"` only if you have the exact words I used to ask for it. If it can't start, fix the setup files and try again. Exit code 2 means something could not be checked. That is never a pass.
+6. Check my latest commit that changed API code: `npx -y didntask@latest check --base <the commit before it>`. Add `--task "<my words>"` only if you have the exact words I used to ask for it. The first build can take up to an hour on a slow connection: start it once in the background, wait for it to finish, and don't keep checking on it. If it can't start, fix the setup files and try again. Exit code 2 means something could not be checked. That is never a pass.
 7. Finish with:
    - the card, as printed
    - what each change marked `!` means, in plain words, and whether I want to keep or undo it
    - what was not checked
    - the files you added, and whether I want them committed
-
-After that, run it whenever you change API code, before you tell me you're done.
+   - whether you may add a line to my agent instructions file, so you run it after every API change
 ````
 
 It asks you before it installs or commits anything. You need Docker; if it is missing, your agent tells you how to get it.
@@ -161,6 +160,7 @@ didntask show C1                                   # the evidence for one change
 ```yaml
 app:
   dockerfile: Dockerfile
+  target: web                   # only if the Dockerfile has several stages and the app isn't the last
   port: 3000
   health: /health
 database:                       # leave out if there is none
