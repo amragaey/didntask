@@ -93,3 +93,8 @@ test("an order the old version also shows, only rarely, is chance; one it never 
   const quiet: Noise = new Map();
   assert.deepEqual(await ruleOutChance([step(1)], a, [a, a], quiet, async () => assert.fail("no reason to run again")), []);
 });
+test("a stopwatch value is not taken for a random code when its length happened to match", () => {
+  const old = (_: number, n: number) => [{ took: ["00:00:00.052913", "00:00:00.061204"][n - 1]!, ref: ["ref_9fK2mQ7x", "ref_3aB8nR1z"][n - 1]! }];
+  assert.deepEqual(diff(old, () => [{ took: "00:00:00.05291", ref: "ref_7hC4pT5w" }]), []);
+  assert.equal(diff(old, () => [{ took: "00:00:00.05291", ref: "none" }]).length, 1);
+});

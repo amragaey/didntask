@@ -9,6 +9,9 @@ export type Attempt = (hunks: Hunk[]) => Promise<Difference[] | "failed" | "no t
 const what = (d: Difference) => `${general(d.at)} ${d.kind}`;
 interface Cause { hunks: Hunk[]; gone: Set<string> }
 
+/** Many edits that are all of a file's edits are shown as that file. */
+const names = (hs: Hunk[], all: Hunk[]) => [...Map.groupBy(hs, h => h.file)].flatMap(([f, own]) => (own.length > 3 && own.length === all.filter(h => h.file === f).length ? [`${f} (all ${own.length} edits)`] : own.map(editName)));
+
 /**
  * Puts edits back one at a time. Differences that disappear were caused by that edit.
  * Edits that break the app when put back alone are tried together with the ones that break it the same way.
@@ -52,6 +55,14 @@ export async function findCauses(diffs: Difference[], hunks: Hunk[], attempt: At
         if (pair.some(more)) { causes.push(...pair); return; }
       }
     }));
+    // The edits in one file often only work together, so undo the whole file. When it is the only file, it must be the cause.
+    const open = () => new Set([...all.keys()].filter(k => !causes.some(c => c.gone.has(k)))), files = [...Map.groupBy(hunks, h => h.file).values()];
+    if (open().size && files.length === 1) causes.push({ hunks, gone: open() });
+    else if (open().size) {
+      const unexplained = open(), whole: Cause[] = [];
+      await parallel(files.filter(f => f.length > 1).map(f => () => test(f, () => {}, whole)));
+      for (const c of whole) if ([...c.gone].some(k => unexplained.has(k))) causes.push({ hunks: c.hunks, gone: new Set([...c.gone].filter(k => unexplained.has(k))) });
+    }
   }
   // Causes that explain the same difference belong together.
   const merged: Cause[] = [];
@@ -61,7 +72,7 @@ export async function findCauses(diffs: Difference[], hunks: Hunk[], attempt: At
     merged.splice(0, merged.length, ...merged.filter(m => !touching.includes(m)), one);
   }
   const order = (h: Hunk) => hunks.indexOf(h), first = (m: Cause) => Math.min(...m.hunks.map(order));
-  const groups: Group[] = merged.toSorted((a, b) => first(a) - first(b)).map(m => ({ differences: diffs.filter(d => m.gone.has(diffKey(d))), edits: m.hunks.toSorted((a, b) => order(a) - order(b)).map(editName), strength: "proven" }));
+  const groups: Group[] = merged.toSorted((a, b) => first(a) - first(b)).map(m => ({ differences: diffs.filter(d => m.gone.has(diffKey(d))), edits: names(m.hunks.toSorted((a, b) => order(a) - order(b)), hunks), strength: "proven" }));
   // Anything unexplained stays separate: same effect on the same requests, cause unknown.
   const rest = diffs.filter(d => !merged.some(m => m.gone.has(diffKey(d))));
   const effects = [...Map.groupBy(rest, what).values()];

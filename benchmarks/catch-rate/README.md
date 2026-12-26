@@ -8,7 +8,7 @@ How often does didntask show a change nobody asked for? 90 code changes to six s
 | 36 that do only what was asked | 13 quiet, 15 "for you to judge", **8 "your request doesn't mention this"** |
 | 18 pure refactors | **18 quiet** |
 
-Median 21 seconds per check, with three running at once.
+Median 23 seconds per check, with three running at once.
 
 ```bash
 npm ci && node benchmarks/catch-rate/run.ts            # about 15 minutes, needs Docker
