@@ -53,6 +53,7 @@ Never say the change is safe. Never edit `didntask.yml` or remove requests to ma
 ## Setup
 
 1. Run `npx -y didntask init`. It writes `didntask.yml` and `didntask.requests.yml`.
-2. Fill in both from the project: the Dockerfile, port, health address, database schema, and requests that reach the changed code. Include values on both sides of any limit in that code.
+2. Fill in both from the project: the Dockerfile, port, health address, database schema, and requests that reach the changed code. If there is no Dockerfile, write one as `didntask.Dockerfile`. Never change the app to make the check work. Include values on both sides of any limit in that code.
 3. Use invented data only. Never copy customer data, secrets or a production address into these files.
-4. Show the user both files before the first run. They belong on the main branch, so that later changes can't edit their own check.
+4. Show the user the files before the first run. They work before they are committed. To check a change that is already committed, add `--base <the commit before it>`.
+5. Once the check works, ask the user whether to commit them. They belong on the main branch, so that later changes can't edit their own check.
