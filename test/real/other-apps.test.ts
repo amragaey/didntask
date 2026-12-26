@@ -16,10 +16,12 @@ async function versions(old: Files, now: Files): Promise<Result> {
   try { await git("init", "-q", "-b", "main"); await write(old); await git("checkout", "-qb", "change"); await write(now); return await check({ cwd: dir }); } finally { await rm(dir, { recursive: true, force: true }); }
 }
 
-test("a Python app without a database: the change is found, and coverage is stated as missing", async () => {
+test("a Python app without a database: the change is found, and a changed line that never ran is named", async () => {
   const py = (limit: number) => `import json
 from http.server import BaseHTTPRequestHandler, HTTPServer
 class H(BaseHTTPRequestHandler):
+    def do_DELETE(self):
+        self.send_response(${limit * 10})
     def do_GET(self):
         n = int(self.path.split("/")[-1]) if self.path[1:] else 0
         body = json.dumps({"n": n, "size": "large" if n > ${limit} else "small"}).encode()
@@ -34,7 +36,7 @@ HTTPServer(("", 8000), H).serve_forever()
   assert.deepEqual(texts(r), [["size: large -> small"]]);
   assert.deepEqual(r.changes[0]!.requests, ["sizes/2"]);
   assert.equal(count(r, "identical"), 2);
-  assert.ok(r.gaps.some(g => g.text.includes("app.py: branch coverage only works for Node apps")));
+  assert.deepEqual(r.gaps.map(g => g.text).filter(t => t.includes("app.py")), ["app.py:5: self.send_response(200) never ran"]);
 });
 test("an app that reaches for the internet is blocked, and the card says so", async () => {
   const js = (word: string) => `const http = require("node:http");

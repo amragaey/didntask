@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Difference, Json, Obj, Observation, Recording, Step } from "./types.ts";
-import { equivalent, opaque, Pairing, type Clock } from "./values.ts";
+import { equivalent, opaque, Pairing, UUID, type Clock } from "./values.ts";
 
 /**
  * How a value that varies between identical runs is still checked.
@@ -32,7 +32,11 @@ function walk(a: Json | undefined, b: Json | undefined, at: string, c: Ctx, unor
   }
   if (Array.isArray(a) && Array.isArray(b)) return walkList(a, b, at, c, unordered);
   if (isObj(a) && isObj(b)) {
-    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) walk(a[k], b[k], at ? `${at}.${safeKey(k)}` : safeKey(k), c);
+    // Entries stored under a random ID are paired like list items; their order is not checked.
+    const byId = (x: Obj, y: Obj) => Object.keys(x).filter(k => UUID.test(k) && !(k in y));
+    const ids = byId(a, b), others = byId(b, a), skip = new Set([...ids, ...others]);
+    if (skip.size) walkList(ids.map(id => ({ entry: id, value: a[id]! })), others.map(id => ({ entry: id, value: b[id]! })), at, c, true);
+    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (!skip.has(k)) walk(a[k], b[k], at ? `${at}.${safeKey(k)}` : safeKey(k), c);
     return;
   }
   if (a === b) return;

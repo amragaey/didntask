@@ -4,7 +4,7 @@ import { CouldNotCheck, type Json, type Obj, type Step } from "./types.ts";
 export interface Reply { method: string; path: string; status: number; body: Json }
 export interface Config {
   app: { dockerfile: string; context: string; port: number; health: string; env: Record<string, string>; command: string | null };
-  database: { image: string; env: string; schema: string[]; migrate: string | null; seed: string[] } | null;
+  database: { image: string; env: string; scheme: string; schema: string[]; migrate: string | null; seed: string[] } | null;
   services: { env: string; replies: Reply[] }[];
   requests: string;
   openapi: string | null;
@@ -56,9 +56,11 @@ export function parseConfig(text: string): Config {
   const env = fields(app.env, "app.env", Object.keys(isObj(app.env) ? app.env : {}));
   let database: Config["database"] = null;
   if (f.database) {
-    const d = fields(f.database, "database", ["image", "env", "schema", "migrate", "seed"]);
+    const d = fields(f.database, "database", ["image", "env", "scheme", "schema", "migrate", "seed"]);
     database = {
       image: str(d.image, "database.image", "postgres:17-alpine"), env: str(d.env, "database.env", "DATABASE_URL"),
+      // Not "postgres": SQLAlchemy refuses it.
+      scheme: str(d.scheme, "database.scheme", "postgresql"),
       schema: list(d.schema, "database.schema").map(p => inside(p, "database.schema")), migrate: d.migrate ? str(d.migrate, "database.migrate") : null,
       seed: list(d.seed, "database.seed").map(p => inside(p, "database.seed")),
     };

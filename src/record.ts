@@ -1,10 +1,10 @@
 import { createServer, request, type IncomingMessage } from "node:http";
 import { stringify } from "yaml";
 import { CouldNotCheck, type Json } from "./types.ts";
+import { UUID } from "./values.ts";
 
 export const RECORDED_FILE = "didntask.recorded.yml";
 const LIMIT = 300;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type Obj = { [k: string]: Json };
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 const parse = (b: Buffer): Json | undefined => { try { return JSON.parse(b.toString("utf8")) as Json; } catch { return undefined; } };

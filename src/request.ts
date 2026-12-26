@@ -21,6 +21,10 @@ const alike = (a: string, b: string) => {
   return n >= 5 && Math.max(a.length, b.length) - n <= 3;
 };
 
+/** Says that something must now fail. */
+const REJECT = /\b(reject|refus|disallow|deny|denie|forbid|prevent|block|validat|invalid|require|must)\w*/i;
+const texts = (v: Json): string[] => (typeof v === "string" ? [v] : typeof v === "object" && v !== null ? Object.values(v).flatMap(texts) : []);
+
 const MAX_TOPICS = 20;
 export interface Situation { words: Set<string>; reads: boolean }
 /** "swift" or "paid delivery" says which case it is. A sentence holds too many words to say anything. */
@@ -46,12 +50,17 @@ export class Request {
   private said: Set<string> | null;
   private negated: boolean;
   private topics: string[];
+  private quotes: string[];
+  private rejects: boolean;
   private situations: Map<string, Situation>;
   constructor(task: string | null, situations: Map<string, Situation> = new Map()) {
-    this.situations = situations; this.topics = [...new Set(words((task ?? "").replace(LEAVE, " ")))].filter(w => w.length >= 4 && !STOP.has(w));
-    // In a long description some word always fits by accident, so none of them count.
+    const topics = (t: string) => [...new Set(words(t.replace(LEAVE, " ")))].filter(w => w.length >= 4 && !STOP.has(w));
+    this.situations = situations; this.topics = topics(task ?? ""); this.rejects = REJECT.test(task ?? "");
+    // In a long description some word always fits by accident, so only its first line counts, and only if that is short.
+    if (this.topics.length > MAX_TOPICS) this.topics = topics(task!.split("\n")[0]!);
     if (this.topics.length > MAX_TOPICS) this.topics = [];
     this.said = task ? new Set(words(task)) : null; this.negated = NEGATION.test(task ?? "");
+    this.quotes = [...(task ?? "").matchAll(/["“`]([^"”`\n]{12,})["”`]/g)].map(m => m[1]!);
   }
 
   private names(name: string): boolean {
@@ -66,6 +75,7 @@ export class Request {
   private mentions(d: Difference): boolean {
     const at = general(d.at);
     if (at === "response.status") return this.said!.has(String(d.new));
+    if (d.kind === "changed" && typeof d.new === "string" && this.quotes.some(q => (d.new as string).includes(q) && !String(d.old).includes(q))) return true;
     const row = /^(?:writes\.(.+)\.(?:insert|update|delete)|calls\.([^.[]+))\[\*\]$/.exec(at);
     return this.names(row ? (row[1] ?? row[2])! : at.replaceAll("[*]", "").split(".").pop()!);
   }
@@ -85,9 +95,23 @@ export class Request {
     const has = (s: Situation | undefined, t: string) => s !== undefined && [...s.words].some(w => alike(w, t));
     return this.topics.find(t => decide.every(s => has(s, t)) && others.filter(s => has(s, t)).length * 2 < others.length) ?? null;
   }
+  /**
+   * Requests whose new error the request describes: it names both status codes ("422 instead of 500"), or it asks to
+   * reject something and the new error is about that. The error's body and the rows it no longer writes come with it.
+   */
+  private errors(ds: Difference[]): boolean {
+    const announced = (step: string) => ds.some(d => {
+      if (d.step !== step || d.at !== "response.status" || Number(d.new) < 400) return false;
+      if (this.said!.has(String(d.old)) && this.said!.has(String(d.new))) return true;
+      const says = ds.filter(x => x.step === step && x.at.startsWith("response.body")).flatMap(x => texts(x.new)).flatMap(words);
+      return this.rejects && Number(d.old) < 400 && Number(d.new) < 500 && this.topics.some(t => says.some(w => alike(w, t)));
+    });
+    const writes = ds.filter(d => !this.situations.get(d.step)?.reads), decide = writes.length ? writes : ds;
+    return decide.every(d => this.mentions(d) || ((d.at.startsWith("response.") || (d.at.startsWith("writes.") && d.kind === "removed")) && announced(d.step)));
+  }
   label(ds: Difference[]): Label {
     if (this.said === null) return "unclear";
     if (ds.every(d => this.asked(d))) return "asked";
-    return ds.every(d => this.mentions(d)) || this.situation(ds) ? "unclear" : "unasked";
+    return ds.every(d => this.mentions(d)) || this.errors(ds) || this.situation(ds) ? "unclear" : "unasked";
   }
 }

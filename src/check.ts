@@ -6,12 +6,13 @@ import { findCauses } from "./cause.ts";
 import { Cleaner, codeWords } from "./clean.ts";
 import { compareRuns, compareTrees, diffKey, learnNoise, ruleOutChance, stableDifferences, type Noise } from "./compare.ts";
 import { CONFIG_FILE, mergeRequests, openapiRoutes, parseConfig, parseRequests } from "./config.ts";
-import { isNodeCode, readCoverage, type Coverage } from "./coverage.ts";
+import { covers, isNodeCode, readCoverage, type Coverage } from "./coverage.ts";
+import { isPythonCode, pythonProbe } from "./python.ts";
 import { Repo, revert, type Hunk } from "./git.ts";
 import { pool, sleep } from "./proc.ts";
 import { Request, situations } from "./request.ts";
 import { replay, sameShape } from "./replay.ts";
-import { type Database, Sandbox } from "./sandbox.ts";
+import { COVERAGE_DIR, type Database, Sandbox } from "./sandbox.ts";
 import { CouldNotCheck, type Change, type Difference, type Gap, type Recording, type Result, type Step } from "./types.ts";
 
 export interface Options { cwd: string; base?: string; head?: string; task?: string; taskFrom?: string; progress?: (text: string) => void; signal?: AbortSignal; /** Names the containers of this run. */ id?: string }
@@ -71,7 +72,8 @@ export async function check(o: Options): Promise<Result> {
     if (oldDb && newDb) extra.push(...compareTrees("schema", await box.schema(oldDb), await box.schema(newDb)));
 
     const cleanup: Promise<void>[] = [];
-    const files = [...new Set(hunks.map(h => h.file))].filter(isNodeCode);
+    const files = [...new Set(hunks.map(h => h.file))].filter(f => isNodeCode(f) || isPythonCode(f));
+    box.pythonProbe = await pythonProbe(files, [oldDir, newDir], tmp, COVERAGE_DIR);
     let lineUp = false;
     const once = async (which: string, image: string, db: Database | null, cover?: (c: Coverage | null) => void, later = 0): Promise<Recording> => {
       const app = await box.startApp(image, db && (await box.createDatabase(db)));
@@ -189,15 +191,16 @@ export function sameRoute(template: string, path: string): boolean {
 interface GapInput { steps: Step[]; noise: Noise; olds: Recording[]; news: Recording[]; hunks: Hunk[]; files: string[]; oldCover: Coverage | null; newCover: Coverage | null; failed: number }
 function collectGaps(gap: (rank: number, text: string) => void, g: GapInput): void {
   if (g.failed * 10 > g.steps.length) gap(1, `${g.failed} requests could not be replayed`);
-  if (g.files.length && !g.newCover) gap(2, "changed code that never ran: unknown, the app gave no branch coverage");
-  for (const f of new Set(g.hunks.map(h => h.file))) if (!isNodeCode(f) && /\.(py|rb|go|rs|java|kt|cs|php|exs?|scala|swift)$/.test(f)) gap(2, `${f}: branch coverage only works for Node apps`);
+  const code = [...new Set(g.hunks.map(h => h.file))].filter(f => isNodeCode(f) || /\.(py|rb|go|rs|java|kt|cs|php|exs?|scala|swift)$/.test(f));
+  const unknown = code.filter(f => !covers(g.newCover, f));
+  if (unknown.length) gap(2, `whether the changed lines ran, in ${unknown[0]}${unknown.length > 1 ? ` and ${unknown.length - 1} more` : ""}: unknown, the app gave no coverage (works with Node and Python 3.12+)`);
   for (const h of g.hunks) {
-    if (!g.files.includes(h.file)) continue;
+    if (!g.files.includes(h.file) || !covers(g.newCover, h.file)) continue;
     const report = (cover: Coverage | null, start: number, count: number, old: boolean): boolean => {
       if (!cover) return false;
       if (!cover.loaded.has(h.file)) { if (count) gap(2, `${old ? "old " : ""}${h.file}: never loaded by the app`); return count > 0; }
       const lines = [...(cover.neverRan.get(h.file) ?? [])].filter(([n]) => n >= start && n < start + count).sort((a, b) => a[0] - b[0]);
-      if (lines.length) gap(2, `${h.file}:${lines[0]![0]}${old ? " (removed code)" : ""}: ${lines.length > 1 ? `${lines.length} changed lines` : `${lines[0]![1].slice(0, 40)}`} never ran`);
+      if (lines.length) gap(2, `${h.file}:${lines[0]![0]}${old ? " (removed code)" : ""}: ${lines.length > 1 ? `${lines.length} changed lines` : `${(lines[0]![1] || (old ? h.oldLines : h.newLines)[lines[0]![0] - start]!.trim()).slice(0, 40)}`} never ran`);
       return lines.length > 0;
     };
     if (!report(g.newCover, h.newStart, h.newLines.length, false)) report(g.oldCover, h.oldStart, h.oldLines.length, true);
