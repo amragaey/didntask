@@ -47,6 +47,7 @@ openapi: openapi.yml
     assert.ok(r.requests.every(q => q.result !== "failed"));
     assert.deepEqual(r.changes.filter(c => c.label === "asked").map(c => c.differences[0]!.step), ["schema"]);
     assert.ok(r.gaps.some(g => g.text.startsWith("DELETE /refunds/{id}")) && !r.gaps.some(g => g.text.includes("GET /refunds:")));
+    assert.ok(!r.gaps.some(g => g.text.includes("without an OpenAPI file")));
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 test("a first try works when the setup files are not committed yet, and says so", async () => {

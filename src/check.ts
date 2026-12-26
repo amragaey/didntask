@@ -167,8 +167,9 @@ export async function check(o: Options): Promise<Result> {
     if (!box.hostIsolated) gap(5, "services on this computer: the app could have reached them, Docker is older than version 28");
     collectGaps(gap, { steps, noise, olds, news: [n1, n2], hunks, files, oldCover, newCover, failed: skip.size });
     const spec = config.openapi ? ((await repo.read(base, config.openapi)) ?? (await repo.read(head, config.openapi))) : null;
-    if (spec) for (const { method, path, bases } of openapiRoutes(spec)) if (!steps.some(s => s.method === method && ["", ...bases].some(b => sameRoute(b + path, s.path)))) gap(3, `${method} ${path}: no request reached it`);
-    else gap(3, "routes no request reached: unknown without an OpenAPI file");
+    if (spec) {
+      for (const { method, path, bases } of openapiRoutes(spec)) if (!steps.some(s => s.method === method && ["", ...bases].some(b => sameRoute(b + path, s.path)))) gap(3, `${method} ${path}: no request reached it`);
+    } else gap(3, "routes no request reached: unknown without an OpenAPI file");
 
     const cleaner = new Cleaner(await codeWords([oldDir, newDir], (config.database?.schema ?? []).flatMap(f => [join(oldDir, f), join(newDir, f)])));
     const at = (id: string) => steps.findIndex(s => s.id === id);

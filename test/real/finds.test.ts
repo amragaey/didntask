@@ -13,6 +13,7 @@ test("the hidden approval change is found, separate from the requested field, wi
   assert.ok(texts(r)[1]!.every(t => t.includes("currency added")));
   assert.equal(asked!.cause.strength, "proven");
   assert.ok(r.gaps.some(g => g.text.startsWith("src/server.ts:23") && g.text.includes("never ran")));
+  assert.ok(r.gaps.some(g => g.text.includes("unknown without an OpenAPI file")));
   assert.equal(exitCode(r), 1);
 });
 test("an expiry cut from 30 to 3 days is found although the value differs on every run", async () => {
