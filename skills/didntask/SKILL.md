@@ -19,7 +19,7 @@ node --version && git --version && docker version --format '{{.Server.Version}}'
 
 It needs Node 22.18 or later, git, and a running Docker. If anything is missing, too old or not running, **stop**: tell the user what to install or start, and create no files. Don't install it yourself unless they ask.
 
-If your sandbox blocks Docker or `npx`, ask the user to allow the command. A blocked command is not a result.
+If a sandbox, permission or safety check blocks a command, stop there. Show the user the exact command and the reason, and let them approve it or run it themselves. Don't retry it, reword it, or go on without it. A blocked command is not a result.
 
 ## Before running
 
@@ -53,7 +53,7 @@ Never say the change is safe. Never edit `didntask.yml` or remove requests to ma
 ## Setup
 
 1. Run `npx -y didntask init`. It writes `didntask.yml` and `didntask.requests.yml`.
-2. Fill in both from the project: the Dockerfile, port, health address, database schema, and requests that reach the changed code. If the Dockerfile has several stages and the app is not the last one, set `app.target`. If there is no Dockerfile, write one as `didntask.Dockerfile`. Never change the app, or other files such as `AGENTS.md`, to make the check work. Include values on both sides of any limit in that code.
+2. Fill in both from the project: the Dockerfile, port, health address, database schema, and requests that reach the changed code. If the Dockerfile has several stages and the app is not the last one, set `app.target`. The app runs without internet: install everything in the Dockerfile, and start the app directly, not through `npx`, `pnpm` or `corepack`. If there is no Dockerfile, write one as `didntask.Dockerfile`. Never change the app, or other files such as `AGENTS.md`, to make the check work. Include values on both sides of any limit in that code.
 3. Use invented data only. Never copy customer data, secrets or a production address into these files.
 4. Show the user the files before the first run. They work before they are committed. To check a change that is already committed, add `--base <the commit before it>`.
 5. Once the check works, ask the user whether to commit them. They belong on the main branch, so that later changes can't edit their own check.

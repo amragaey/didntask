@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
+import { mkdir, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { exitCode } from "../../src/card.ts";
+import { exampleRepo } from "../../src/demo.ts";
+import { run } from "../../src/proc.ts";
 import { CouldNotCheck } from "../../src/types.ts";
 import { app, compare, count, swap } from "./helpers.ts";
 
@@ -27,4 +32,12 @@ test("a crash in the new version is reported, and what follows is not called ide
   assert.ok(r.changes.some(c => c.differences.some(x => x.at === "outcome" && x.new === "app_crashed")));
   assert.equal(r.requests.at(-1)!.result, "failed");
   assert.equal(exitCode(r), 2);
+});
+test("a check that fails does not leave an older result for show", async () => {
+  const dir = await exampleRepo("refactor"), cli = (...a: string[]) => run("node", [fileURLToPath(new URL("../../src/cli.ts", import.meta.url)), ...a], { cwd: dir });
+  try {
+    await mkdir(join(dir, ".didntask")); await writeFile(join(dir, ".didntask/last.json"), "{}");
+    assert.equal((await cli("check", "--base", "HEAD")).code, 2);
+    assert.match((await cli("show")).err, /Nothing to show yet/);
+  } finally { await rm(dir, { recursive: true, force: true }); }
 });
